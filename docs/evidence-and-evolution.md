@@ -826,7 +826,11 @@ podpořen s poznámkami (`docs/intent-and-change.md`).
 = `8969cf5`, oprava z C10 = `f4e98b6`, test GUI pro AC-06 a aktualizace
 návrhových pohledů = `11e385d` (= **release candidate**; pozdější commity
 mění jen dokumentaci). Větev `c08-c10-ev-place`, pushnutá 2026-11-16 (CI
-níže), bez tagu, do `main` zatím nesloučená (`main` = `743fb2a`).
+níže), bez tagu. Do `main` (předtím `743fb2a`) se slučuje spolu
+s `c11-c12-submission` fast-forwardem, bez merge commitu a bez přepisu
+historie, takže všechna id commitů v této evidenci jsou i na `main`.
+Zkušebně ověřeno 2026-11-30 v samostatném worktree: `743fb2a` → `09f2f06`
+→ `679aba2` jde fast-forwardem, `check.py` po krocích 103 a 108 testů PASS.
 
 *Poznámka k id commitů:* 2026-11-16 byly zprávy commitů této větve před
 pushem přepsány (odstraněn řádek spoluautora). Obsah (stromy) se nezměnil,
