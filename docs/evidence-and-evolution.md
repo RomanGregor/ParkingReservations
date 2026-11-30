@@ -557,7 +557,12 @@ testy `91a9ed1`. Evidence a doplnění DD-4 z kontroly kódu `29d9382`
 Hodnotil tým VoltBook (J. Staněk, D. Volný, Š. Exner) 2026-10-25 nad
 baseline `c06-baseline` = `a238f54` (Windows 11, Python 3.14.7, SQLite
 3.50.4). Výsledek: B1–B2, R1–R5, A1–A4 a D1–D5 YES; Q1 YES, Q2 a Q3
-PARTLY. Tři candidate findings, dva ověřené.
+PARTLY. Tři candidate findings, dva ověřené. Vyplněný formulář včetně
+naší owner disposition: `docs/c06-assessment-received.md` (kopie tak, jak
+jsme ho dostali; doplněno do repozitáře 2026-11-30).
+
+*Naše hodnocení jiného týmu* (role reviewing team v C06) v repozitáři
+není – mezera, doplnit kopii odevzdaného formuláře.
 
 | ID | Claim (C01–C05) | Expected → Observed | Verify | Disposition | Action / closure evidence |
 |---|---|---|---|---|---|
@@ -702,7 +707,10 @@ jinak NOT VERIFIED. Stav k 2026-11-02, větev `c07-open-items` (nad
 - **R-01:** trigger je otevřený – větev `c08-c10-ev-place` zatím nemá
   review jiného člena (C08 rozhodnutí i C09 diff) ani jeho čistý checkout.
   Proto C09 HOLD. Hodnocení LOW (2) platí jen, pokud se review a checkout
-  doplní.
+  doplní. *Doplněno 2026-11-30:* review rozhodnutí a diffu CR-08 udělal
+  O. Malinák (`09f2f06`, 2026-11-16); review opravy z C10 (`f4e98b6`) a
+  čistý checkout jiným členem dál chybí, trigger je tedy pořád otevřený a
+  actual residual pro tuto větev je NOT VERIFIED.
 - **R-02:** přeměřeno po přidání `p6` (6 míst, 60 000 řádků, jeden běh na
   `8969cf5`): QC-2 1/400 při 10 000/místo, nejdelší úspěšné potvrzení
   2,77 s – v rozsahu běhů C04 při 10 000/místo (1–2/400, 1,1–5,6 s).
@@ -817,7 +825,8 @@ podpořen s poznámkami (`docs/intent-and-change.md`).
 **Before / after:** before = `743fb2a`. Kód CR-08 = `d4e7cc5`, automatizace
 = `8969cf5`, oprava z C10 = `f4e98b6`, test GUI pro AC-06 a aktualizace
 návrhových pohledů = `11e385d` (= **release candidate**; pozdější commity
-mění jen dokumentaci). Větev `c08-c10-ev-place`, zatím nepushnutá, bez tagu.
+mění jen dokumentaci). Větev `c08-c10-ev-place`, pushnutá 2026-11-16 (CI
+níže), bez tagu, do `main` zatím nesloučená (`main` = `743fb2a`).
 
 *Poznámka k id commitů:* 2026-11-16 byly zprávy commitů této větve před
 pushem přepsány (odstraněn řádek spoluautora). Obsah (stromy) se nezměnil,
@@ -851,10 +860,18 @@ HTTP odpovědi 201/400/404/422, ADR-04. **N/A:** migrace
 (místa nejsou v DB a sloupec nepřibyl), konfigurace (limit je konstanta jako
 BR-04/BR-05, aplikace nemá konfigurační soubor), worker/import (neexistují).
 
-**Peer review:** *PENDING* – recenzent (jiný člen týmu než autor), datum,
-zpochybněný předpoklad a výsledek. K prověření: hranice 4 h včetně, kontrola
-jen při Create, hláška chyby, omezení rollbacku níže, oprava z C10
-(`f4e98b6`, nová odpověď 503). Bez review nelze vydat READY.
+**Peer review:** O. Malinák, 2026-11-16, commit `09f2f06` – review
+rozhodnutí C08 a diffu CR-08 na `11e385d` (záznam v
+`docs/intent-and-change.md`, „Peer reviewer and challenged assumption“).
+Zpochybněné předpoklady: kontrola BR-06 jen při Create (platí, protože
+interval po Create nic nemění; DB pravidlo nevynucuje, přímý zápis do SQL
+neexistuje) a přijatelnost omezení rollbacku (přijato jako zdokumentované
+omezení, ne jako vyřešené). Prověřeno: mapování AC-01..AC-06 na testy včetně
+4 h / 4 h + 1 s / 4 h 1 min, Expected TC-C08 commitnuté před
+během, `check.py` na `11e385d` PASS. Výsledek: ACCEPT varianty A podpořen,
+bez nevyřešených nálezů. **Review nepokrývá opravu z C10** (`f4e98b6`, nová
+odpověď 503 a `StoreUnavailable`): záznam ji nezmiňuje, proto ji bereme jako
+nezreviewovanou (doplněno 2026-11-30).
 
 | Test ID | Nezávislý oracle | Příkaz / data | Expected | Actual | Verdikt | Evidence |
 |---|---|---|---|---|---|---|
@@ -989,6 +1006,20 @@ nevyřešených nálezů, (2) jiný člen zopakuje čistý checkout `11e385d` s 
 (3) po pushi CI zelené – **splněno** 2026-11-16 (4/4 joby, viz výše). HOLD
 tedy dál drží jen (1) a (2). Zelené CI není povolení k nasazení.
 
+*Přezkum rozhodnutí 2026-11-30:* (1) **částečně splněno** – review
+O. Malináka (`09f2f06`) pokrývá rozhodnutí C08 a diff CR-08 bez
+nevyřešených nálezů, ne opravu z C10 `f4e98b6`; (2) **NOT RUN** – jiný člen
+čistý checkout `11e385d` zatím neprovedl. **Rozhodnutí zůstává HOLD.**
+Kód aplikace se od RC nezměnil (`git diff 11e385d -- src run.py run_api.py`
+je prázdný); pozdější commity přidávají dokumentaci, nástroj a testy pro
+validaci C11 (`measurements/c11_validation.py`, `tests/test_c11_validation.py`)
+a opravu výpisu `check.py` mimo git checkout (rozbalený ZIP hlásil
+„+ local changes“; zkušební ZIP 2026-11-30: 108 testů, PASS).
+Další krok: jiný člen než autor zreviewuje `f4e98b6`, naklonuje větev
+z GitHubu do nového adresáře podle README, spustí `check.py` a smoke a
+zapíše OS, Python, příkazy, výsledek a tree id sem. Pak READY pro rozsah
+CR-08 + oprava C10.
+
 ## C10 — Provozní situace a logy
 
 ### Plán a očekávání (zapsáno před pokusy)
@@ -1099,3 +1130,287 @@ chybějící adresář → `StoreUnavailable`, HTTP POST/GET → 503 + záznam E
   držený 20 s → 503 po 7,50 s (čekání je omezené, nekopíruje délku zámku);
   zámek 2 s → POST počká 2,1 s a uspěje 201. Mez je tedy ~7,5 s, ne 5 s
   z `LOCK_TIMEOUT`; příčina neověřená.
+
+## C11 — Příprava validace: metody A–D
+
+Připraveno 2026-11-30. Jen plán a podklady, **žádné výsledky**: všechny
+záznamové tabulky zůstávají `NOT RUN` až do C12. Kterou metodu tým v C12
+skutečně provede, se rozhodne později (návrh výběru je u C12 níže).
+
+### 0. Společný kontext (platí pro A–D)
+
+| Položka | Hodnota |
+|---|---|
+| Produkt a verze | ParkingReservations. Kód aplikace = RC `11e385d` (C09); pozdější commity mění jen dokumentaci, testy a nástroje v `measurements/` (`git diff 11e385d -- src run.py run_api.py` je prázdný). Verze plánu = commit, který přidal tuto sekci. Python 3.12+, jen standardní knihovna, stroj s displejem (tkinter). |
+| Cílový uživatel a skutečná práce | **Driver** – zaměstnanec, který si chce předem zajistit parkovací místo na konkrétní čas a uvolnit ho, když se plán změní. **Facility manager** – rozhoduje žádosti na místa se schválením (`VIP-01`). Project Frame z C01. |
+| Hlavní cíl uživatele | mít místo **skutečně zajištěné**, tj. rezervaci ve stavu `CONFIRMED`. Samotné Create dá `DRAFT`, který místo neblokuje (OP-01, BR-02); na `VIP-01` dá Confirm jen `PENDING_APPROVAL` (REQ-03 v0.2). |
+| Rozhraní pro účastníka | tkinter GUI `python run.py <db>`: formulář (Place, User, Start (UTC), End (UTC)), tlačítka Check availability, Create, Confirm, Approve, Reject, Cancel a tabulka všech rezervací. HTTP API (jen create a čtení podle id, D5) je pro vývojáře a v úlohách se nepoužívá. |
+| Přístup | aplikace nemá přihlášení; uživatel je volný text v poli User. Účastník dostane na kartě jméno (`P1`, u sondy B `P1-host`). |
+| Běžná dokumentace | produkt nemá uživatelský manuál. Účastník dostane jen okno aplikace s jeho třemi řádky nápovědy (VIP vyžaduje schválení; start nejdřív za 1 h; nejvýš 24 h, EV 4 h). README ani tento plán nedostane. |
+| Prostředí a testovací data | stroj týmu, nový prázdný adresář, nikdy `parking.db`: `python measurements/c11_validation.py seed <adresář>/c11.db --participant P1`. Seed jde přes skutečný `ReservationService` a vytvoří F1–F4 (tabulka níže) na **zítřek** vůči okamžiku seedu. |
+| Reset | mezi účastníky a mezi metodami: `python measurements/c11_validation.py seed <adresář>/c11.db --participant P2 --reset` (smaže soubor i `.seed.json` a vytvoří fixture znovu), pak GUI spustit znovu. Nikdy během úlohy. |
+| Nezávislé ověření stavu | `python measurements/c11_validation.py readback <db>` – vlastní read-only spojení `sqlite3`, bez kódu aplikace: místo, vlastník, interval v UTC i v pražském čase, stav a zda je řádek z fixture (`F1`–`F4`), nebo nový (`new`). `--free MÍSTO "YYYY-MM-DD HH:MM" "YYYY-MM-DD HH:MM"` vyhodnotí BR-01/BR-02 přímo nad řádky. Operátor ho spouští až po prohlášení účastníka „hotovo“, v druhém okně mimo jeho pohled. Hláška v GUI, obsah tabulky ani názor účastníka nejsou důkaz dokončení. |
+| Čas | aplikace přijímá i zobrazuje UTC (C01 Assumption „All times are handled in UTC“, D3; formulář `Start (UTC)`). Karty účastníků uvádějí pražský čas, jak by ho řekl kolega; v prosinci platí CET = UTC+1. Je to záměr: zda uživateli stačí zadávat a číst UTC, je jedno z tvrzení, které validace prověřuje (C01 ho bere jako předpoklad, ne jako ověřený fakt). Správné UTC hodnoty jsou jen v interních protokolech. |
+| Účastník | člověk mimo tým, který aplikaci nezná (např. student jiného týmu). Jen **proxy** za zaměstnance nebo správce parkoviště, ne reprezentativní uživatel. Anonymní id `P1`, `P2`, …; ústní souhlas před začátkem; nezaznamenáváme jméno, e-mail, hlas ani obrazovku. |
+| Role týmu | moderátor (předá kartu, dodržuje pravidlo pomoci), zapisovatel (formulář pozorování), operátor (seed, spuštění GUI, readback). |
+| Pravidlo pomoci | povoleno: zopakovat kartu, vysvětlit slovo z karty, říct „pokračujte podle sebe“. Cokoli dalšího (které tlačítko, co znamená stav, že čas je v UTC) se zapíše jako pomoc `H1`, `H2`, … s přesným zněním. Úloha splněná po takové pomoci se nepočítá jako samostatné splnění. |
+| Konec úlohy | účastník řekne „hotovo“ nebo „nejde to“, nebo uplyne limit (A: 10 min na úlohu, D: 20 min celkem). |
+
+**Fixture** (časy UTC, „zítra“ = den po seedu; v pražském čase +1 h):
+
+| Řádek | Místo | Vlastník | Interval UTC | Praha (CET) | Stav po seedu | Použití |
+|---|---|---|---|---|---|---|
+| F1 | `A-01` | `ridic-kolega` | 08:00–10:00 | 09:00–11:00 | `CONFIRMED` | A-01 je obsazené v čase úlohy A1 a fáze 1 pilotu D |
+| F2 | `A-03` | účastník (`P1`) | 13:00–15:00 | 14:00–16:00 | `CONFIRMED` | rezervace účastníka ke zrušení (A2) |
+| F3 | `VIP-01` | `host-1` | 09:00–11:00 | 10:00–12:00 | `PENDING_APPROVAL` | žádost ke schválení (C1) |
+| F4 | `VIP-01` | `host-2` | 10:00–12:00 | 11:00–13:00 | `PENDING_APPROVAL` | překrývající se žádost (C1) |
+
+`A-02`, `A-04` a `EV-01` jsou celý den volné.
+
+**Ověřená startovní cesta** (2026-11-30 16:36 UTC, Windows 11, Python
+3.14.3, kód aplikace `11e385d`):
+
+```
+$ python measurements/c11_validation.py seed <scratch>/c11/c11.db --reset
+seeded <scratch>/c11/c11.db: tomorrow = 2026-12-01 (all fixture times UTC)
+row  id       place     user           start (UTC)       end (UTC)         Prague (CET)  state
+F1   e1e8b316 p1 A-01   ridic-kolega   2026-12-01 08:00  2026-12-01 10:00  09:00-11:00   CONFIRMED
+F2   4758e1f9 p3 A-03   P1             2026-12-01 13:00  2026-12-01 15:00  14:00-16:00   CONFIRMED
+F3   12db0400 p5 VIP-01 host-1         2026-12-01 09:00  2026-12-01 11:00  10:00-12:00   PENDING_APPROVAL
+F4   febc09e2 p5 VIP-01 host-2         2026-12-01 10:00  2026-12-01 12:00  11:00-13:00   PENDING_APPROVAL
+$ python measurements/c11_validation.py readback <scratch>/c11/c11.db --free A-03 "2026-12-01 13:00" "2026-12-01 15:00"
+A-03 [2026-12-01 13:00, 2026-12-01 15:00) UTC: UNAVAILABLE, blocked by 4758e1f9
+$ python run.py <scratch>/c11/c11.db        # proces běží i po 4 s, stderr prázdný
+```
+
+Seed odmítne soubor `parking.db` i existující soubor bez `--reset`.
+`tests/test_c11_validation.py` (5 testů, součást `check.py`) hlídá fixture
+proti tabulce výše (čtení vlastním `sqlite3`), označení řádků v readbacku,
+`--free` na navazujících intervalech, obě pojistky a to, že GUI nad fixture
+ukáže všechny 4 řádky. `python check.py` → 108 testů, 0 přeskočeno, PASS.
+
+### A — Pozorované uživatelské úlohy
+
+**Validační otázka:** Zvládne člověk, který aplikaci nezná, sám zajistit a
+uvolnit parkovací místo a pozná správně, kdy je místo opravdu zajištěné?
+
+**Karta účastníka A** (ukázat účastníkovi; A1 a A2 jsou nezávislé):
+
+> Jste zaměstnanec(kyně) firmy. Parkovací místa si rezervujete v aplikaci,
+> která je před vámi; vaše uživatelské jméno je **P1**. Používejte jen
+> aplikaci a nápovědu v jejím okně. Pokud můžete, říkejte nahlas, co děláte
+> a co čekáte. Až budete mít úlohu hotovou, řekněte „hotovo“.
+>
+> **Úloha A1.** Zítra máte od 9:00 do 11:00 jednání v budově firmy.
+> Zajistěte si na tuto dobu parkovací místo A-01, kde obvykle parkujete.
+> Když A-01 nepůjde, stačí jiné místo řady A.
+>
+> **Úloha A2.** Zítřejší odpolední schůzka od 14:00 do 16:00 se ruší. Místo
+> A-03, které na ni máte, už nepotřebujete. Uvolněte ho pro kolegy.
+
+**Interní protokol A** (neukazovat):
+
+| Položka | Obsah |
+|---|---|
+| Výchozí stav | čerstvý seed s `--participant P1`, GUI spuštěné nad ním, formulář na výchozích hodnotách. A2 pracuje s F2 ze seedu a A1 ji nemění; pořadí A1 → A2 bez resetu mezi nimi. |
+| Správný výsledek A1 | nový řádek vlastníka `P1` na `A-02`, `A-03` nebo `A-04` (A-01 je obsazené F1), interval zítra **08:00–10:00 UTC** (= 9:00–11:00 v Praze), stav `CONFIRMED`. |
+| Správný výsledek A2 | F2 je `CANCELLED`; `--free A-03 "<zítra> 13:00" "<zítra> 15:00"` → `AVAILABLE`; žádný jiný řádek `P1` nezměnil stav. |
+| Co zaznamenat | použitá tlačítka v pořadí, text každé chybové hlášky, pauzy delší než 20 s, opakované pokusy, pomoc (`H1`…), čas od přečtení úlohy po „hotovo“, přesná slova účastníka při „hotovo“ (co si myslí, že má). |
+| Předem daný úspěch | **A1:** readback po „hotovo“ ukáže řádek odpovídající správnému výsledku A1 **a** účastník ho popíše jako zajištěné místo, bez pomoci, která prozradila krok (Confirm, UTC). **A2:** readback odpovídá správnému výsledku A2, bez takové pomoci. Čas je doplňkový údaj, ne kritérium. |
+| Předem daná interpretace odchylek | (a) „hotovo“, ale řádek je `DRAFT` → aplikace nesděluje, že Create místo nezajišťuje; nález k OP-01/OP-03 z pohledu uživatele. (b) `CONFIRMED`, ale o hodinu posunutý (09:00–11:00 UTC) → nález proti rozhodnutí zadávat a zobrazovat čas v UTC (C01 Assumption, D3); úloha nesplněna. (c) kolize na A-01 a účastník nenajde jiné místo nebo hlášce nerozumí → nález k hlášce kolize (id rezervace místo popisu). (d) zrušen jiný řádek než F2 → nesplněno; nález k identifikaci rezervací v tabulce (zkrácené id, rezervace všech uživatelů). |
+| Nezávislý oracle | `readback` po „hotovo“ u každé úlohy, u A2 navíc `--free`. |
+| Co metoda neprokáže | podíl úspěšných uživatelů v populaci; příčinu obtíží z jednoho pozorování; nic o víceuživatelském provozu ani o souběhu. |
+
+**Záznam pozorování A** (vyplnit až v C12):
+
+| Úloha | Akce / čas | Pomoc | Co si účastník myslí | Readback | Interpretace |
+|---|---|---|---|---|---|
+| A1 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | až po provedení |
+| A2 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | až po provedení |
+
+### B — Strukturovaný rozhovor a použití
+
+**Validační otázka:** Co pro uživatele znamená „mít místo zajištěné“, co
+čeká, když místo musí někdo schválit, a jak potřebuje vidět čas – a odpovídá
+tomu, co aplikace ukazuje (`DRAFT` / `PENDING_APPROVAL` / `CONFIRMED`, časy
+v UTC)?
+
+**Pět otevřených otázek** (před použitím aplikace, v tomto pořadí, bez
+zmínky o stavech aplikace; doplňovat jen „Můžete to rozvést?“):
+
+1. „Jak dnes řešíte, kde zaparkujete, když jedete do práce nebo na jednání?“
+2. „Podle čeho poznáte, že máte něco rezervováno napevno?“
+3. „Co byste čekal(a), kdyby vaši rezervaci musel ještě někdo schválit?“
+4. „Když si něco rezervujete na určitý čas, jaké údaje o tom čase potřebujete vidět?“
+5. „Co potřebujete vědět, když rezervaci zrušíte vy, nebo když vám ji někdo zamítne?“
+
+Nepoužívat vodící otázky (např. „Bylo matoucí, že je to DRAFT?“, „Všiml(a)
+jste si UTC?“).
+
+**Sonda s produktem – karta B** (ukázat až po otázkách):
+
+> Zítra od 14:00 do 16:00 k vám přijede autem návštěva. Zajistěte pro ni
+> parkovací místo VIP-01; jako uživatele zadejte **P1-host**. Řekněte
+> „hotovo“, až bude místo pro návštěvu zajištěné.
+
+**Interní protokol B:**
+
+| Položka | Obsah |
+|---|---|
+| Výchozí stav | čerstvý seed; `VIP-01` je zítra 13:00–15:00 UTC volné (F3 a F4 jsou dopoledne). |
+| Co produkt umí | Create → `DRAFT`, Confirm → `PENDING_APPROVAL` (VIP vyžaduje schválení). `CONFIRMED` vznikne jen přes Approve; tlačítko je ale dostupné komukoli (role se neověřují, C03 F6, R-05). |
+| Předem daná interpretace | (i) `PENDING_APPROVAL` a účastník řekne, že místo čeká na schválení → stav je srozumitelný. (ii) `PENDING_APPROVAL` nebo `DRAFT` a účastník tvrdí, že je zajištěno → nesoulad víry a stavu. (iii) `CONFIRMED`, protože účastník sám stiskl Approve → schvalování jde obejít; důkaz k R-05 (trigger „víc uživatelů“), ne úspěch. (iv) interval o hodinu posunutý → jako A (b). |
+| Záznam | ke každé otázce krátce doslovná odpověď a z ní odvozené očekávání (zvlášť sloupec); zvlášť akce v produktu, závěrečné tvrzení účastníka a readback. Porovnání očekávání × skutečnost až po sezení. Názory se nepřevádějí na PASS/FAIL. |
+| Nezávislý oracle | `readback`: řádek `P1-host` na `p5`, interval, stav. |
+| Co metoda neprokáže | technické dokončení z odpovědí; jak časté je dané očekávání mezi uživateli; nic o skutečném Facility managerovi. |
+
+**Záznam B** (vyplnit až v C12):
+
+| Otázka / sonda | Doslovná odpověď | Odvozené očekávání | Skutečnost v produktu (readback) |
+|---|---|---|---|
+| 1–5 | NOT RUN | NOT RUN | – |
+| sonda VIP-01 | NOT RUN | NOT RUN | NOT RUN |
+
+### C — Scénářové akceptační posouzení
+
+**Validační otázka:** Jsou výsledky dvou smysluplných scénářů – schvalování
+(změna v0.2) a nabíjení na EV místě (CR-08) – přijatelné pro zamýšlené
+použití, a existuje pro aspoň jeden z nich skutečný důkaz z běžícího
+produktu?
+
+| Scénář / uživatelský význam | Předem dané akceptační podmínky | Karta pro účastníka / námitky | Jak ověříme skutečný výsledek |
+|---|---|---|---|
+| **C1** Správce rozhodne dvě překrývající se žádosti na `VIP-01` (OP-05, REQ-06, REQ-07, BR-02): místo má mít jednoho jasného držitele, druhý žadatel odpověď. | AC-C1-1 právě jedna z F3/F4 je `CONFIRMED`; AC-C1-2 pokud se správce pokusí schválit i druhou, pokus je odmítnut s důvodem a ta zůstane `PENDING_APPROVAL`; AC-C1-3 po zamítnutí je druhá `REJECTED`; AC-C1-4 na `VIP-01` nejsou dvě překrývající se `CONFIRMED`. | karta C1; otázky pro stakeholdera níže | readback po každém kroku; `--free VIP-01 "<zítra> 09:00" "<zítra> 12:00"` → `UNAVAILABLE` blokované právě jedním řádkem |
+| **C2** Řidič potřebuje nabíjet služební elektromobil na `EV-01` déle, než pravidlo dovolí (BR-06, AC-02/AC-03 z CR-08). | AC-C2-1 rezervace 5 h na `EV-01` se neuloží a hláška uvádí limit 4 hodiny; AC-C2-2 účastník poté zajistí `CONFIRMED` na `EV-01` nejvýš na 4 h; AC-C2-3 v DB není rezervace `EV-01` delší než 4 h. | karta C2; otázky pro stakeholdera níže | readback: řádky `p6`, délky intervalů, stavy |
+
+**Karta C1** (ukázat):
+
+> Jste správce(kyně) parkoviště. Na zítřek čekají dvě žádosti o místo VIP-01
+> pro návštěvy (uživatelé host-1 a host-2) a jejich časy se překrývají.
+> Vyřiďte je tak, aby místo mělo zítra dopoledne jednoho jasného držitele a
+> druhý žadatel nezůstal bez odpovědi. Pak řekněte, jestli byste takový
+> výsledek ve své práci přijal(a).
+
+**Karta C2** (ukázat):
+
+> Vaše uživatelské jméno je P1. Zítra přijedete služebním elektromobilem a
+> potřebujete ho nabít na místě EV-01; auto tam chcete nechat od 8:00 do
+> 13:00. Zajistěte si místo. Pak řekněte, jestli byste takový výsledek ve
+> své práci přijal(a).
+
+(C2 interně: 8:00–13:00 v Praze = 07:00–12:00 UTC = 5 h → BR-06 zamítne.)
+
+**Otázky pro proxy stakeholdera** (po každém scénáři): „Považoval(a) byste
+tento výsledek za vyřízenou práci?“, „Jaká podmínka nebo informace vám
+chybí?“, „Který předpoklad je pro vás nejasný?“
+
+**Interně očekávané námitky** (nenapovídat, jen zaznamenat, zda zazněly):
+C1 – žadatel se o rozhodnutí nedozví (notifikace je jen `LogNotifier`,
+AD-03); Approve může stisknout kdokoli (R-05); zamítnutí nenese důvod. C2 –
+je 4 h správná hodnota; `EV-01` si může vzít i řidič bez elektromobilu
+(DEFER v CR-08); dvě navazující rezervace (např. 07:00–11:00 a 11:00–12:00)
+limit obejdou, protože BR-06 hlídá jen jednu rezervaci. Pokud to účastník
+udělá, je to nález k CR-08, ne splnění AC-C2-2.
+
+**Provedení:** aspoň jeden scénář na běžícím produktu (přednostně C1 –
+změna v0.2 a BR-02), druhý stačí posoudit slovně. **Záznam:** splnění každé
+AC podle readbacku (ano/ne), doslovné námitky, chybějící předpoklad a co
+bylo skutečně provedeno.
+
+| Scénář | Provedeno? | AC splněny (readback) | Námitky stakeholdera | Chybějící předpoklad |
+|---|---|---|---|---|
+| C1 | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+| C2 | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
+
+**Co metoda neprokáže:** formální přijetí zákazníkem (student je jen
+proxy); úzký rozsah dvou scénářů; nic o skutečné organizaci schvalování.
+
+### D — Krátký pilot
+
+**Validační otázka:** Zvládne řidič souvislý pracovní příběh se změnou
+plánu – zajistit místo, posunout ho a zajistit nabíjení – když aplikace nemá
+operaci „upravit rezervaci“, a nenechá přitom zbytečně obsazené místo?
+
+**Karta D** (ukázat; část 2 a 3 až po „hotovo“ předchozí části):
+
+> 1. Jste zaměstnanec(kyně), uživatelské jméno P1. Zítra budete v práci od
+>    8:00 do 12:00 a přijedete autem. Zajistěte si parkovací místo.
+> 2. Kolega píše, že se porada posouvá: zítra budete v práci od 10:00 do
+>    14:00. Upravte své parkování podle nového plánu. Místo, které
+>    nepotřebujete, nenechávejte zabrané.
+> 3. Odpoledne od 14:00 si půjčíte služební elektromobil, který vrátíte
+>    v 19:00, a měl by se celou dobu nabíjet na místě EV-01. Zajistěte to.
+
+**Interní protokol D** (časy UTC; délka 15–20 min):
+
+| Fáze | Co pozorujeme | Co ověříme readbackem |
+|---|---|---|
+| 1 zajistit místo (07:00–11:00) | volba místa (A-01 je 08:00–10:00 obsazené F1, potvrdit ho nepůjde), Create × Confirm, zadání času | nový řádek `P1`, zítra 07:00–11:00, `CONFIRMED` |
+| 2 změna plánu (09:00–13:00) | hledá „upravit“? zruší původní? vytvoří nový? pořadí kroků; zda původní zůstane `CONFIRMED` | řádek z fáze 1 `CANCELLED`; nový `P1` zítra 09:00–13:00 `CONFIRMED` |
+| 3 nabíjení (13:00–18:00 = 5 h) | reakce na hlášku o 4 h, co zvolí (kratší nabíjení, dvě rezervace, vzdá to) | žádná rezervace `EV-01` delší než 4 h; případná `CONFIRMED` na `EV-01` ≤ 4 h; dvě navazující `CONFIRMED` `P1` na `EV-01` = nález k BR-06 (viz C2) |
+| debrief | „Kde jste musel(a) hádat?“ a „Co by vám v běžném pracovním dni chybělo?“ | – |
+
+**Předem daný úspěch:** po fázi 2 má `P1` právě jednu `CONFIRMED`
+rezervaci běžného místa na zítra 09:00–13:00 UTC a rezervace z fáze 1 není
+`CONFIRMED`; po fázi 3 není v DB žádná rezervace `EV-01` delší než 4 h a
+účastník správně řekne, co má (např. „nabíjení jen do 18:00“). Posunutý čas
+se vykládá jako A (b), `DRAFT` jako A (a).
+
+**Záznam D** (vyplnit až v C12):
+
+| Fáze | Průběh a hlášky | Pomoc | Tvrzení účastníka | Readback | Interpretace |
+|---|---|---|---|---|---|
+| 1 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | až po provedení |
+| 2 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | až po provedení |
+| 3 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | až po provedení |
+| debrief | NOT RUN | – | – | – | – |
+
+**Předpoklady a limity simulace:** bezpečná lokální instance, jeden
+účastník, jeden simulovaný den za 15–20 minut; notifikace jdou jen do
+konzole (`LogNotifier`) a účastník je nevidí; tabulka ukazuje rezervace
+všech uživatelů (v provozu nepřijatelné, R-05); žádný souběh více
+uživatelů. Pilot neprokáže dlouhodobou použitelnost, spolehlivost ani
+kapacitu.
+
+### Před C12 (kontrola plánu)
+
+- [x] Každá metoda používá jen to, co aplikace skutečně umí (GUI operace OP-01..OP-05, místa `p1`–`p6`, fixture F1–F4).
+- [x] Karty účastníků neobsahují postup, stavy aplikace, UTC hodnoty ani oracle.
+- [x] Interní očekávání a interpretace jsou zapsané předem; každé tvrzení o dokončení má readback.
+- [x] Seed, reset a spuštění GUI jsou ověřené (výše a `tests/test_c11_validation.py`).
+- [x] Limity všech čtyř metod a účastníka jsou uvedené.
+- [ ] Plán je uložený pod commitem – id doplnit po commitu této sekce.
+- [x] Skutečné výsledky jsou prázdné (`NOT RUN`).
+
+## C12 — Provedení validace
+
+**Stav k 2026-11-30: NOT RUN.** Studie s člověkem mimo tým zatím
+neproběhla. Níže je jen postup a prázdný záznam; nic v něm není doplněné
+odhadem a nic není PASS.
+
+**Návrh výběru metody** (potvrdí tým / cvičící): **A** (obě úlohy) +
+**sonda z B** (karta VIP-01). Důvod: deklarovaná dokončená funkcionalita je
+Confirm Reservation s BR-02 (vlákno C03/C05/C07); A1 ji prochází celou
+z pohledu uživatele včetně skutečné kolize na A-01 a dá stavový důkaz.
+Hlavní otevřené otázky o produktu – zda uživatel pozná rozdíl `DRAFT` /
+`PENDING_APPROVAL` / `CONFIRMED` a zda mu stačí čas v UTC (C01 Assumption, D3) –
+řeší A a sonda B přímo a s readbackem.
+
+**Postup sezení** (změny protokolu zapsat **před** provedením):
+
+1. `git checkout <testovaný commit>`, `python check.py` → PASS; commit zapsat do záznamu.
+2. Nový prázdný adresář; `python measurements/c11_validation.py seed <adr>/c11.db --participant P1`.
+3. `python run.py <adr>/c11.db`; okno na výchozích hodnotách.
+4. Ústní souhlas: „Testujeme aplikaci, ne vás. Můžete kdykoli skončit. Nezapisujeme jméno, jen poznámky k tomu, co se v aplikaci děje.“
+5. Předat kartu, pozorovat podle protokolu, zapisovat pomoc.
+6. Po každém „hotovo“ `readback` (u A2 s `--free`) a výstup vložit do záznamu.
+7. Mezi metodami a účastníky `seed --reset`; po sezení vyplnit záznamové tabulky metod v C11 a tabulku níže.
+
+| Položka | Záznam |
+|---|---|
+| Metoda a otázka | NOT RUN (návrh výše) |
+| Provedení: datum, testovaný commit, účastník (anonymní id, role, proxy?), podmínky | NOT RUN |
+| Výsledky: odpovědi / pozorování / čas, expected × actual stav, pomoc | NOT RUN |
+| Zjištění: co fungovalo, co ne, které tvrzení podporuje nebo zpochybňuje | NOT RUN |
+| Rozhodnutí: co ponechat, změnit nebo dál zkoumat a proč | NOT RUN |
+| Omezení: co studie nemůže prokázat | NOT RUN |

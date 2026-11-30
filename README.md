@@ -84,6 +84,18 @@ python3 measurements/c10_operations.py      # optional: --workdir DIR --port 876
 The API logs to stderr in UTC (`2026-11-16T11:58:13.564Z ERROR parking.http: ...`).
 A database that cannot be opened or is locked is answered with 503.
 
+C11/C12 user validation (plan in `docs/evidence-and-evolution.md`, C11):
+a disposable database with the fixture F1..F4 on tomorrow's date, the GUI
+for the participant, and an independent readback of the stored state over
+plain `sqlite3`. Use a new directory outside the checkout, never `parking.db`;
+fixture times are UTC on the day after seeding, `--free` takes UTC times:
+
+```
+python3 measurements/c11_validation.py seed ../pr-validation/c11.db --participant P1   # --reset to start over
+python3 run.py ../pr-validation/c11.db
+python3 measurements/c11_validation.py readback ../pr-validation/c11.db --free A-03 "2026-12-01 13:00" "2026-12-01 15:00"
+```
+
 The same on Windows PowerShell (`python` instead of `python3`):
 
 ```
@@ -97,18 +109,24 @@ python measurements/confirm_latency.py
 
 ```
 README.md
+SUBMISSION.md                   # final submission index (C01-C12 -> artifacts)
 docs/
   intent-and-change.md          # Project Frame + future pressure, C08 change card CR-08
   architecture-and-decisions.md # stack, C03 architecture (ADR-04), C05 detailed design
   specification.md              # C02: baseline v0.1/v0.2 behavior spec + diagrams, v0.3 (CR-08)
   evidence-and-evolution.md     # evidence C01 spike, C02-C05, C06 findings, C07 risk register,
-                                # C08 baseline tests, C09 release record, C10 operations
+                                # C08 baseline tests, C09 release record, C10 operations,
+                                # C11 validation plans A-D, C12 validation record
+  c06-assessment-received.md    # C06 assessment of this project by team VoltBook (as received)
+presentation/                   # C07/C08: technical review, risk assessment, 6-slide status report
+                                # (LaTeX source + compiled PDF, report baseline 2026-11-02)
 run.py                          # launches the GUI
 run_api.py                      # launches the HTTP API
 check.py                        # C09: build + all tests, the same locally and in CI
 .github/workflows/check.yml     # C09: CI running check.py (Linux + Windows)
 measurements/confirm_latency.py # C04: Confirm time vs. history size, lock errors
 measurements/c10_operations.py  # C10: operational trials against the running API
+measurements/c11_validation.py  # C11/C12: validation fixture (seed/reset) + independent readback
 src/parking/                    # service (state changes), domain rules, place catalog,
                                 # persistence, notification stub, tkinter GUI, HTTP API
 tests/                          # unit, service, concurrency, HTTP API and architecture tests
@@ -117,6 +135,7 @@ tests/                          # unit, service, concurrency, HTTP API and archi
   test_c08_baseline.py          # C08: TC-C08-01/02 against a SQLite file, independent read
   test_cr08_ev_place.py         # C09: CR-08 EV place, 4 h boundary incl. over HTTP
   test_c10_operations.py        # C10: locked / unavailable database -> StoreBusy / 503
+  test_c11_validation.py        # C11: fixture, readback and GUI start on the fixture
 ```
 
 ## CP1 walking skeleton

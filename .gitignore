@@ -25,6 +25,5 @@ SWI_L0*.pptx
 .idea/
 .claude/settings.local.json
 
-
-# presentations
-presentation/
+# presentation/ is part of the final submission (C07 status report, .tex + .pdf);
+# its LaTeX build side files are ignored by presentation/.gitignore.

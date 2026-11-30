@@ -620,13 +620,32 @@ schválení.
 | 08:00–12:01 | zamítnuto, hláška uvádí limit 4 hodiny |
 | 08:00 – 08:00 další den na `A-01` | `DRAFT` (BR-04 beze změny) |
 
-**Beze změny:** stavy a stavový diagram, BR-01..BR-05, REQ-02..REQ-08, OP-02
-až OP-05. BR-02 platí na EV místě stejně jako na každém místě bez schválení.
+**Pohledy v0.3** (doplněno 2026-11-30 při kontrole konzistence): stavy a
+přechody stavového diagramu v0.2 se nemění, jen stráž přechodu `create`
+`[BR-04, BR-05]` se od v0.3 čte jako `[limit místa: BR-04 / BR-06, BR-05]`.
+Diagram aktivit Create z v0.1 nahrazuje tento:
+
+```mermaid
+flowchart TD
+    A[Driver zadá místo a interval] --> B{Místo existuje?}
+    B -- ne --> X[Zamítnuto, nic nevzniká]
+    B -- ano --> C{"start < end,<br/>délka ≤ limit místa<br/>(24 h, EV-01 4 h),<br/>start ≥ now + 1 h?"}
+    C -- ne --> X
+    C -- ano --> D[Vytvořit rezervaci DRAFT]
+    D --> E[Vrátit id a stav]
+```
+
+**Beze změny:** stavy a přechody, BR-01..BR-05, REQ-02..REQ-08, OP-02
+až OP-05, diagram případů užití. BR-02 platí na EV místě stejně jako na
+každém místě bez schválení.
 
 **Mimo rozsah (DEFER):** „jen pro uživatele s elektromobilem“. Systém nemá
 model uživatele ani přihlášení (C07 R-05).
 
-**Stav: Specification Baseline v0.3 — návrh, čeká na peer review CR-08.**
+**Stav: Specification Baseline v0.3 — přijatá** po peer review CR-08
+(O. Malinák, 2026-11-16, `09f2f06`, záznam v `docs/intent-and-change.md`,
+„Peer reviewer and challenged assumption“). Implementace `d4e7cc5`, ověření
+v `docs/evidence-and-evolution.md`, C09.
 
 ---
 

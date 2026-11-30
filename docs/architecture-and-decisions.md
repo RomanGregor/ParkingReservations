@@ -351,6 +351,7 @@ není. Přihlašování (IdP) projekt zatím nemá (Část A F6).
 flowchart TB
     subgraph RSYS["Reservation System"]
         UI["<b>Reservation UI</b><br/>gui.py<br/>role: vstup a zobrazení, spouští kontrolu vypršení<br/>owns: nic"]
+        API["<b>HTTP API</b> (od C07, D5)<br/>http_api.py<br/>role: vstup přes HTTP – create, čtení podle id<br/>owns: nic"]
         RM["<b>Reservation Management</b><br/>service.py + domain.py<br/>role: přechody stavu, BR-02, hranice transakce<br/>owns: Reservation lifecycle, hodiny (now)"]
         PC["<b>Place Catalog</b><br/>places.py<br/>role: místa a jejich vlastnosti<br/>owns: seznam míst, requires_approval"]
         ST["<b>Reservation Store</b><br/>repository.py<br/>role: uložení a načtení rezervací<br/>owns: uložená data, zámek pro zápis"]
@@ -359,6 +360,7 @@ flowchart TB
     NS[[Notification Service]]
 
     UI -- "create, check, confirm, approve,<br/>reject, cancel, expire_due,<br/>places, reservations" --> RM
+    API -- "create, reservation(id)" --> RM
     RM -- "find(place_id)" --> PC
     RM -- "transaction(), get, for_place, save" --> ST
     RM -- "reservation_changed(r)<br/>až po commitu, selhání jen zaloguje" --> NI
@@ -376,13 +378,17 @@ flowchart TB
 | R5 katalog míst | Place Catalog |
 | R6 uložení rezervací | Reservation Store |
 | R7 notifikace | Notification Integration (doručení). Význam selhání určuje Reservation Management: výsledek přechodu se nemění |
-| R8 vstup a zobrazení | Reservation UI |
+| R8 vstup a zobrazení | Reservation UI; od C07 také HTTP API (jen create a čtení podle id, D5) |
+
+*(Aktualizace C07: prvek HTTP API v diagramu je druhý klient z AD-04.
+V C03 byl jen plánovaný; postaven v `1670c5c`. Má stejná pravidla jako
+Reservation UI a hlídá ho stejný architektonický test L2.)*
 
 **Povolené závislosti** jsou jen ty nakreslené. Zakázané, protože by
 obcházely ADR-04:
-- Reservation UI → Reservation Store;
-- Reservation UI → přechodová pravidla v `domain.py` (`confirm`, `approve`,
-  `reject`, `cancel`, `expire_if_due`);
+- Reservation UI nebo HTTP API → Reservation Store;
+- Reservation UI nebo HTTP API → přechodová pravidla v `domain.py`
+  (`confirm`, `approve`, `reject`, `cancel`, `expire_if_due`);
 - kdokoli kromě `domain.py` → zápis `Reservation.state`.
 
 **Kde je vidět ADR-04:** UI má jedinou šipku, a to do Reservation
@@ -418,11 +424,15 @@ flowchart LR
         subgraph P2["Proces: python3 run.py (instance 2, stejné složení)"]
             P2C["…"]
         end
+        subgraph P3["Proces: python3 run_api.py (od C07, D5)"]
+            P3C["HTTP API<br/>Reservation Management<br/>Place Catalog<br/>Reservation Store<br/>Notification Integration<br/>(služba a spojení na každý požadavek)"]
+        end
         DB[("parking.db<br/>SQLite soubor")]
     end
     NS[["Notification Service<br/>(externí; v CP1 stub zapisující do logu)"]]
     P1C -- "SQL, BEGIN IMMEDIATE" --> DB
     P2C -- "SQL, BEGIN IMMEDIATE" --> DB
+    P3C -- "SQL, BEGIN IMMEDIATE" --> DB
     P1C -. "notification request" .-> NS
     P2C -. "notification request" .-> NS
 ```
@@ -431,6 +441,14 @@ Jeden deployable (Python aplikace) může běžet ve více instancích nad
 jedním souborem SQLite. Souběh mezi instancemi řeší zámek SQLite pro zápis
 uvnitř transakce Reservation Management. HTTP API z CP1 bude další proces
 se stejnými prvky kromě Reservation UI. ADR-04 se tím nemění.
+*(C07: HTTP API existuje jako proces `run_api.py` (P3 v diagramu, `1670c5c`).
+Každý požadavek otevře vlastní službu a spojení, takže ho zámek SQLite řadí
+proti GUI stejným mechanismem jako dvě instance (ověřeno pro dvě spojení
+v `test_concurrency`). Sdílení jedné DB mezi API a službou na straně GUI
+ověřuje `test_http_api.test_the_gui_side_service_continues_with_a_reservation_created_over_http`;
+souběh přímo API × GUI testovaný není.
+API stav existující rezervace nemění (jen create), proto notifikace
+nevyvolává a v diagramu nemá šipku k Notification Service.)*
 
 ## H1. Návrhový sekvenční diagram — Confirm na místě se schválením, později Approve
 

@@ -1,0 +1,11 @@
+# LaTeX build side files (keep .tex and the final .pdf)
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
+*.fls
+*.fdb_latexmk
+*.synctex.gz

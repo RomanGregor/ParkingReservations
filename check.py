@@ -40,11 +40,14 @@ class Tee:
             s.flush()
 
 
+NOT_GIT = "unknown (not a git checkout)"
+
+
 def git(*args: str) -> str:
     try:
         return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
-        return "unknown (not a git checkout)"
+        return NOT_GIT
 
 
 def main() -> int:
@@ -54,8 +57,10 @@ def main() -> int:
     log = open(args.log, "w", encoding="utf-8") if args.log else None
     out = Tee(sys.stdout, log) if log else sys.stdout
     try:
-        dirty = git("status", "--porcelain", "--untracked-files=no")
-        print(f"commit:  {git('rev-parse', 'HEAD')}{' (+ local changes)' if dirty else ''}", file=out)
+        head = git("rev-parse", "HEAD")
+        # Outside a git checkout (e.g. an extracted ZIP) there is no commit and no "local changes".
+        dirty = head != NOT_GIT and git("status", "--porcelain", "--untracked-files=no")
+        print(f"commit:  {head}{' (+ local changes)' if dirty else ''}", file=out)
         print(f"python:  {platform.python_version()} ({sys.executable})", file=out)
         print(f"sqlite:  {sqlite3.sqlite_version}", file=out)
         print(f"os:      {platform.platform()}", file=out)

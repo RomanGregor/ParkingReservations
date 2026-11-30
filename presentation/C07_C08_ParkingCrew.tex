@@ -1,0 +1,748 @@
+% SWI C07-C08 - Technical Design Review (A), Risk Assessment (B),
+% Project Status Report (C) for team ParkingCrew.
+% Build: pdflatex C07_C08_ParkingCrew.tex (twice), or: tectonic C07_C08_ParkingCrew.tex
+% Overleaf: Menu -> Settings -> Compiler: pdfLaTeX (the default).
+\documentclass[aspectratio=169,10pt,usepdftitle=false]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[czech]{babel}
+% babel-czech makes "-" active (split hyphens). Frame bodies are read as
+% macro arguments, so TikZ's babel library cannot fix it there and path
+% operators such as |- fail. Make "-" an ordinary character again once the
+% language has been selected.
+\makeatletter
+\newcommand{\pcPlainHyphen}{%
+  \@ifundefined{ifbabelshorthand}{}{\ifbabelshorthand{-}{\shorthandoff{-}}{}}%
+  \catcode`\-=12\relax}
+\@ifundefined{AddToHook}
+  {\AtBeginDocument{\pcPlainHyphen}}
+  {\AddToHook{begindocument/end}{\pcPlainHyphen}}
+\makeatother
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,babel}
+
+% ---------------------------------------------------------------- colors
+\definecolor{swiblue}{HTML}{2455B5}
+\definecolor{swinavy}{HTML}{0F274B}
+\definecolor{swiink}{HTML}{172334}
+\definecolor{swilight}{HTML}{EAF1FF}
+\definecolor{swiline}{HTML}{CCD6E5}
+\definecolor{swimuted}{HTML}{5F6F84}
+\definecolor{ragG}{HTML}{E2F3E9}
+\definecolor{ragA}{HTML}{FDF3D3}
+\definecolor{ragR}{HTML}{F9E4E2}
+\definecolor{okgreen}{HTML}{1E7B45}
+\definecolor{warnamber}{HTML}{9A6A00}
+\definecolor{badred}{HTML}{B02A20}
+
+\setbeamercolor{normal text}{fg=swiink}
+\setbeamercolor{structure}{fg=swiblue}
+\setbeamercolor{frametitle}{fg=white,bg=swinavy}
+\setbeamercolor{title}{fg=swinavy}
+\setbeamercolor{subtitle}{fg=swiblue}
+\setbeamercolor{block title}{fg=white,bg=swiblue}
+\setbeamercolor{block body}{bg=swilight}
+\setbeamercolor{section in toc}{fg=swiink}
+\setbeamerfont{frametitle}{size=\normalsize,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.8ex,dp=1.3ex,leftskip=1em,rightskip=1em]{frametitle}%
+    \usebeamerfont{frametitle}\insertframetitle
+    \hfill{\normalfont\scriptsize\insertframesubtitle}%
+  \end{beamercolorbox}}
+\setbeamertemplate{footline}{%
+  \hbox{\begin{beamercolorbox}[wd=\paperwidth,ht=2.4ex,dp=1ex,leftskip=1em,rightskip=1em]{}%
+    \tiny\color{swimuted}ParkingCrew \textperiodcentered{} SWI C07--C08 \textperiodcentered{}
+    reporting baseline \texttt{main} = \texttt{743fb2a} \textperiodcentered{} C06 hodnoceno na \texttt{a238f54} \textperiodcentered{} 2026-11-02
+    \hfill\insertsection\hspace{1.5em}\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}}
+
+\lstset{basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,
+  keywordstyle=\color{swiblue}\bfseries,commentstyle=\color{swimuted},
+  backgroundcolor=\color{swilight},frame=single,rulecolor=\color{swiline},
+  xleftmargin=2pt,xrightmargin=2pt,aboveskip=2pt,belowskip=2pt,showstringspaces=false}
+
+% ---------------------------------------------------------------- helpers
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\ra}{$\rightarrow$}
+\newcommand{\yes}{\textcolor{okgreen}{\textbf{YES}}}
+\newcommand{\partly}{\textcolor{warnamber}{\textbf{PARTLY}}}
+\newcommand{\no}{\textcolor{badred}{\textbf{NO}}}
+\newcommand{\nv}{\textcolor{badred}{\textbf{NOT VERIFIED}}}
+\newcommand{\GREEN}{\colorbox{ragG}{\textcolor{okgreen}{\textbf{GREEN}}}}
+\newcommand{\AMBER}{\colorbox{ragA}{\textcolor{warnamber}{\textbf{AMBER}}}}
+\newcommand{\RED}{\colorbox{ragR}{\textcolor{badred}{\textbf{RED}}}}
+\newcommand{\pHIGH}[1]{\colorbox{ragR}{\textcolor{badred}{\textbf{HIGH (#1)}}}}
+\newcommand{\pMED}[1]{\colorbox{ragA}{\textcolor{warnamber}{\textbf{MEDIUM (#1)}}}}
+\newcommand{\pLOW}[1]{\colorbox{ragG}{\textcolor{okgreen}{\textbf{LOW (#1)}}}}
+\newcommand{\pill}[1]{\colorbox{swilight}{\scriptsize #1}}
+\newcommand{\fp}[1]{\texttt{#1}}
+\newcommand{\muted}[1]{{\scriptsize\color{swimuted}#1}}
+\newcommand{\callout}[1]{%
+  \begin{beamercolorbox}[sep=6pt,rounded=true]{block body}#1\end{beamercolorbox}}
+\renewcommand{\arraystretch}{1.08}
+% dense tables: between \tiny (5pt) and \scriptsize (7pt)
+\newcommand{\denser}{\fontsize{6.3}{7.4}\selectfont}
+% long identifiers (test names) may break after an underscore
+\DeclareRobustCommand{\_}{\textunderscore\allowbreak}
+% PDF metadata without formatting commands (avoids hyperref string warnings)
+\hypersetup{pdftitle={SWI C07-C08 - ParkingCrew},pdfauthor={ParkingCrew}}
+
+\title{SWI \textperiodcentered{} C07--C08}
+\subtitle{Technical Design Review \textperiodcentered{} Risk Assessment \textperiodcentered{} Project Status Report}
+\author{Tým ParkingCrew: Roman Gřegoř, Ondřej Maliňák, Kryštof Kupka, Oleh Kulčyckyj}
+\institute{ParkingReservations \textperiodcentered{} rezervace parkovacích míst\\
+  \texttt{github.com/RomanGregor/ParkingReservations}}
+\date{Reporting baseline: \texttt{main} = \texttt{743fb2a} \textperiodcentered{} report 2026-11-02}
+
+\begin{document}
+
+% =====================================================================
+\begin{frame}[plain]
+  \titlepage
+  \centering
+  \pill{Jeden rezervační systém} \pill{Stejná baseline jako v C06} \pill{CP1 \textperiodcentered{} 20 bodů}
+\end{frame}
+
+\begin{frame}{Obsah a baseline}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    \begin{enumerate}
+      \item \textbf{C06 findings \ra{} ověřené rozhodnutí} (dnešní výstup)
+      \item \textbf{A -- Technical Design Review}\\
+        \muted{Scope \ra{} Architecture \ra{} Detailed Design \ra{} Evidence \ra{} C06}
+      \item \textbf{B -- Risk Assessment}\\
+        \muted{5 rizik z 5 kategorií, response + residual + trigger}
+      \item \textbf{C -- Project Status Report}\\
+        \muted{6 slidů podle šablony SWI C08}
+    \end{enumerate}
+    \column{0.45\textwidth}
+    \begin{block}{Reporting baseline (A i C)}
+      \small
+      \texttt{main} = \texttt{743fb2a}\\
+      (merge \texttt{c07-open-items}, 2026-11-02)\\
+      C06 hodnoceno na \texttt{c06-baseline} = \texttt{a238f54}\\[3pt]
+      Čistý checkout \texttt{743fb2a}, 2026-11-02:\\
+      \texttt{Ran 88 tests in 6.067s -- OK}\\
+      \muted{Windows 11, Python 3.14.3, příkazy z README (PowerShell); Linux \texttt{0c263f0}: 80 OK (O.~Maliňák)}
+    \end{block}
+    \muted{F1 a F2 opravené (\texttt{0c263f0}) a zreviewované (\texttt{63cbc0e}); HTTP API a otevřené body z review v \texttt{743fb2a}.}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\section{C06 findings}
+
+\begin{frame}{Dnes: C06 assessment findings \ra{} ověřené rozhodnutí}{hodnotil tým VoltBook, 2026-10-25}
+  \denser
+  \begin{tabularx}{\textwidth}{@{}P{0.45cm}P{2.6cm}LP{1.75cm}P{3.3cm}@{}}
+    \toprule
+    \textbf{ID} & \textbf{Claim (C01--C05)} & \textbf{Expected \ra{} Observed \textperiodcentered{} ověření} & \textbf{Disposition} & \textbf{Action + owner \textperiodcentered{} closure} \\
+    \midrule
+    \textbf{F1} & C04 QC-2: \uv{0 chyb zámku ze 400 (2 instance $\times$ 200)}; výsledek \uv{1 ze 400}
+      & Exp.: 2 procesy $\times$ 200 souběžných. Obs.: \fp{confirm\_latency.py} pouští 2 $\times$ 100 ve 2 vláknech 1 procesu a do 400 počítá 200 solo. Hodnotitelé se správnou zátěží: 2--3/400 chyb při 10\,000/místo.
+      & VERIFIED FINDING \ra{} \textbf{ACCEPT}
+      & Skript měří 2 procesy $\times$ 200 (\texttt{ffb9c70}); přeměřeno, opravena evidence C04, D4 a spouštěč ADR-04 (\texttt{da3d858}): Windows 1--2/400, Linux 1/400. Owner: R.~Gřegoř. \textbf{CLOSED} \\
+    \midrule
+    \textbf{F2} & D4: \uv{StoreBusy, nic se nezměnilo, GUI ukáže \emph{try again}}
+      & Exp.: každý zápis z GUI skončí hláškou. Obs.: \fp{refresh()} volá \fp{expire\_due()} mimo \texttt{try} (\fp{gui.py:77-94}) \ra{} StoreBusy uteče z Tk callbacku. Reprodukováno se zamčenou DB.
+      & VERIFIED FINDING \ra{} \textbf{ACCEPT}
+      & \fp{refresh()} chytá StoreBusy, \fp{\_guard} ukáže \uv{Busy}, \fp{\_tick} jen odloží (\texttt{3021f97}); test \fp{ExpiryWhileStoreBusy} na původním kódu padá. Owner: R.~Gřegoř. \textbf{CLOSED} \\
+    \midrule
+    \textbf{F3} & Testy souběhu odhalí chybějící zámek (REQ-04, REQ-06)
+      & Podezření: \texttt{SlowRepository} zpomaluje jen \texttt{save}. Mutace: \texttt{BEGIN} místo \texttt{BEGIN IMMEDIATE} \ra{} 4/5 FAIL; bez \texttt{transaction()} \ra{} 3 FAIL + 1 ERROR.
+      & REJECTED CANDIDATE
+      & no-change; poznámka o 5 testech doplněna k L1 (\texttt{da3d858}) \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{4pt}
+  \callout{\scriptsize \textbf{Stav uzavření:} F1 i F2 jsou opravené (\texttt{0c263f0}) a doložené testem / novým měřením (\fp{docs/evidence-and-evolution.md}, sekce C06). Review udělal O.~Maliňák 2026-11-02 (\texttt{63cbc0e}): čistý checkout na Linuxu 80 OK, s původním \fp{gui.py} GUI test padá na \texttt{StoreBusy}. Oprava F1 nezměnila závěr: \textbf{QC-2 při 10\,000/místo je dál nesplněné}, jen čísla jsou teď ze správné zátěže.}
+\end{frame}
+
+% =====================================================================
+\section{A -- Technical Design Review}
+
+\begin{frame}{A \textperiodcentered{} Jedna technická argumentační linie}
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw=swiblue,fill=swilight,rounded corners,align=center,
+        text width=2.3cm,minimum height=2.1cm,font=\scriptsize},
+      ar/.style={-{Stealth[length=2.2mm]},thick,swiblue}]
+    \node[box] (s) at (0,0) {\textbf{1 Scope}\\[2pt] OP-03 Confirm\\ BR-02 + REQ-04\\ změna v0.2: Approval};
+    \node[box] (a) at (2.85,0) {\textbf{2 Architecture}\\[2pt] ADR-04: přechody a transakci vlastní Reservation Management};
+    \node[box] (d) at (5.7,0) {\textbf{3 Detailed Design}\\[2pt] stav \ra{} čas \ra{} schválení \ra{} kolize, \texttt{evaluate\_availability}};
+    \node[box] (e) at (8.55,0) {\textbf{4 Evidence}\\[2pt] navazující OK, kolize zamítnuta, souběh \ra{} 1 CONFIRMED};
+    \node[box] (c) at (11.4,0) {\textbf{5 C06}\\[2pt] F1/F2 ACCEPT a uzavřeny, F3 zamítnut};
+    \draw[ar] (s) -- (a); \draw[ar] (a) -- (d); \draw[ar] (d) -- (e); \draw[ar] (e) -- (c);
+  \end{tikzpicture}
+
+  \vspace{8pt}
+  \callout{\small \textbf{REQ-04 + BR-02:} pro stejné parkovací místo nesmí vzniknout dvě překrývající se \texttt{CONFIRMED} rezervace
+  \ra{} \textbf{Architecture:} rozhodnutí vlastní \texttt{ReservationService}, jedna transakce \texttt{BEGIN IMMEDIATE}
+  \ra{} \textbf{DD:} \texttt{confirm} ověří stav, čas, schválení a kolizi a teprve pak mění stav
+  \ra{} \textbf{Evidence:} unit + component + integration testy, mutace
+  \ra{} \textbf{C06:} nechráněná cesta pro přechody nenalezena (A2: 0 porušení); chybějící reakce GUI na zámek (F2) opravena v \texttt{3021f97}.}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{A1 \textperiodcentered{} Scope \& accepted behavior}{Specification v0.2, \fp{docs/specification.md}}
+  \begin{columns}[T]
+    \column{0.47\textwidth}
+    \scriptsize
+    \textbf{Doména:} parkovací místa firemního parkoviště; rezervace jednoho místa na interval \texttt{[start, end)}.\\
+    \textbf{Role:} Driver (create, confirm, cancel) \textperiodcentered{} Facility manager (approve, reject, cancel).\\
+    \textbf{Hranice:} Notification Service je externí (\texttt{LogNotifier} stub); \texttt{now} = čas serveru v UTC.\\[3pt]
+    \textbf{Vybraná operace: OP-03 Confirm} (+ revize v0.2)
+    \begin{itemize}\setlength\itemsep{1pt}
+      \item \textbf{Pre:} \texttt{X} existuje, je \texttt{DRAFT}, \texttt{now < X.start}
+      \item \textbf{Post:} bez schválení \ra{} \texttt{CONFIRMED}, blokuje místo; místo se schválením (\texttt{VIP-01}) \ra{} \texttt{PENDING\_APPROVAL}, kolize až při Approve (REQ-06)
+      \item \textbf{Chyba:} stav \texttt{X} beze změny
+    \end{itemize}
+    \textbf{Invariant BR-02:} dvě \texttt{CONFIRMED} téhož místa se nepřekrývají; blokuje jen \texttt{CONFIRMED}. \textbf{BR-01:} překryv $\Leftrightarrow$ \texttt{a.start < b.end $\wedge$ b.start < a.end}.
+    \column{0.51\textwidth}
+    \centering
+    \begin{tikzpicture}[scale=0.72,transform shape,
+        st/.style={draw=swiblue,rounded corners,fill=swilight,font=\scriptsize\ttfamily,minimum height=5mm,inner sep=3pt},
+        tr/.style={-{Stealth[length=1.6mm]},font=\tiny,swiink},
+        g/.style={tr,very thick,badred}]
+      \node[circle,fill=black,inner sep=2pt] (init) at (0,0) {};
+      \node[st] (draft) at (1.4,0) {DRAFT};
+      \node[st] (conf) at (6.6,0) {CONFIRMED};
+      \node[st] (pend) at (3.9,-1.7) {PENDING\_APPROVAL};
+      \node[st] (canc) at (3.9,1.6) {CANCELLED};
+      \node[st] (rej) at (2.4,-3.2) {REJECTED};
+      \node[st] (exp) at (5.4,-3.2) {EXPIRED};
+      \draw[tr] (init) -- (draft);
+      \node[font=\tiny,below=1pt of init,xshift=4mm] {create};
+      \draw[g] (draft) -- node[above,font=\tiny,text=badred,align=center]{confirm [bez schválení,\\ now $<$ start, \textbf{bez kolize}]} (conf);
+      \draw[tr] (draft.south) -- node[left,font=\tiny,align=right]{confirm\\{} [se schválením,\\ now $<$ start]} (1.4,-1.7) -- (pend.west);
+      \draw[g] (pend.east) -- (6.6,-1.7) -- node[right,font=\tiny,text=badred,align=left]{approve\\{} [now $<$ start,\\ \textbf{bez kolize}]} (conf.south);
+      \draw[tr] (pend) -- node[left,font=\tiny]{reject} (rej);
+      \draw[tr] (pend) -- node[right,font=\tiny]{[now $\ge$ start]} (exp);
+      \draw[tr] (draft.north) -- (1.4,1.6) -- (canc.west);
+      \draw[tr] (conf.north) -- (6.6,1.6) -- node[above,font=\tiny]{cancel [now $<$ start]} (canc.east);
+    \end{tikzpicture}
+
+    \muted{Do \texttt{CONFIRMED} vedou jen 2 přechody (červeně) a oba mají stráž BR-02. Cancel [now $<$ start] vede do \texttt{CANCELLED} i z \texttt{PENDING\_APPROVAL}.}
+
+    \vspace{2pt}
+    \denser
+    \begin{tabularx}{\linewidth}{@{}LP{2.3cm}@{}}
+      \toprule
+      \textbf{Verification example (OP-03)} & \textbf{Výsledek} \\
+      \midrule
+      \texttt{DRAFT} 09--11, existuje \texttt{CONFIRMED} 08--10 & zamítnuto, \texttt{DRAFT} \\
+      \texttt{DRAFT} 10--11, existuje \texttt{CONFIRMED} 08--10 & \texttt{CONFIRMED} (navazuje) \\
+      \texttt{DRAFT} 08--09, \texttt{now} = 08:00 & zamítnuto (hranice) \\
+      2 souběžná potvrzení překrývajících se & nejvýš 1 \texttt{CONFIRMED} \\
+      \bottomrule
+    \end{tabularx}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{A2 \textperiodcentered{} Architecture: AS-IS \ra{} TO-BE a ADR-04}{\fp{docs/architecture-and-decisions.md} C03}
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    \scriptsize
+    \textbf{AS-IS} (\texttt{bb72a77}): use-casy skládá GUI (F1); atomičnost drží \texttt{repo.apply(id, callback)} jen při správném použití (F2); katalog míst v GUI (F3); vypršení jen při refresh (F4).\\[3pt]
+    \textbf{Drivers:} AD-01 atomické Confirm/Approve (BR-02, REQ-04, REQ-06) \textperiodcentered{} AD-02 odložené schválení a vypršení \textperiodcentered{} AD-03 selhání notifikace \textperiodcentered{} AD-04 druhý klient (HTTP).\\[3pt]
+    \textbf{Alternativy:} A -- klient volá \texttt{repository.apply}; \textbf{B -- \texttt{ReservationService} je jediný vstup pro přechody}; C -- trigger v DB (zavrženo: pravidlo 2$\times$, REQ-03 v0.2 neřeší).\\[3pt]
+    \textbf{ADR-04 = B:} přechody provádí jen Reservation Management; transakce = 1 metoda služby (\texttt{BEGIN IMMEDIATE \dots{} COMMIT}); notifikace po commitu, best-effort; vypršení spouští klient přes \texttt{expire\_due()}.\\[3pt]
+    \textbf{Přijaté negativa:} zámek celé SQLite, vypršení jen s běžící instancí, notifikace bez opakování. \textbf{Reopen:} serverová DB, outbox, $>$ 1\,000 rez./místo (C04).
+    \column{0.5\textwidth}
+    \centering
+    \begin{tikzpicture}[scale=0.8,transform shape,
+        el/.style={draw=swiblue,fill=swilight,rounded corners,align=center,font=\scriptsize,inner sep=3pt},
+        dep/.style={-{Stealth[length=1.6mm]},swiink},
+        lbl/.style={font=\tiny,align=center}]
+      \node[el,text width=2.6cm] (ui) at (-1.7,2.7) {\textbf{Reservation UI}\\ \texttt{gui.py} \textperiodcentered{} owns: nic};
+      \node[el,text width=2.6cm] (api) at (1.7,2.7) {\textbf{HTTP API} (C07, D5)\\ \texttt{http\_api.py} \textperiodcentered{} owns: nic};
+      \node[el,text width=4.4cm,draw=badred,very thick] (rm) at (0,1.0) {\textbf{Reservation Management}\\ \texttt{service.py} + \texttt{domain.py}\\ přechody, BR-02, hranice transakce, hodiny};
+      \node[el,text width=2.0cm] (pc) at (-2.9,-0.9) {\textbf{Place Catalog}\\ \texttt{places.py}};
+      \node[el,text width=2.3cm] (st) at (0,-0.9) {\textbf{Reservation Store}\\ \texttt{repository.py}\\ zámek pro zápis};
+      \node[el,text width=2.2cm] (ni) at (2.9,-0.9) {\textbf{Notification Integr.}\\ \texttt{notification.py}};
+      \node[draw,dashed,align=center,font=\scriptsize,inner sep=3pt] (ns) at (2.9,-2.3) {Notification Service\\ (externí)};
+      \draw[dep] (ui) -- node[left,lbl]{confirm, approve,\\ cancel, \dots, expire\_due} (rm);
+      \draw[dep] (api) -- node[right,lbl]{create,\\ reservation(id)} (rm);
+      \draw[dep] (rm) -- node[left,lbl]{find} (pc);
+      \draw[dep] (rm) -- node[right,lbl]{transaction(),\\ get, for\_place, save} (st);
+      \draw[dep] (rm) -- node[right,lbl]{po commitu} (ni);
+      \draw[dep] (ni) -- (ns);
+    \end{tikzpicture}
+
+    \vspace{3pt}
+    \scriptsize
+    \textcolor{badred}{\textbf{Zakázané závislosti:}} klient (UI, HTTP API) \ra{} Store, klient \ra{} přechodová pravidla, zápis \texttt{state} mimo \texttt{domain.py}.\\
+    \textbf{Implementace odpovídá:} \texttt{1ab853e}. Oba klienti volají jen službu; \texttt{tests/test\_architecture.py} (AST): TO-BE \textbf{0 porušení}, AS-IS \texttt{bb72a77} \textbf{7 porušení}, mutace v GUI i v HTTP API zachycena. Hodnotitelé C06: A1--A4 \yes.
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}[fragile]{A2 \textperiodcentered{} Dynamic view: Confirm a jeho call path v kódu}{H1 / DD-6}
+  \centering
+  \begin{tikzpicture}[scale=0.84,transform shape,
+      hd/.style={draw=swiblue,fill=swilight,font=\scriptsize\bfseries,inner sep=3pt,minimum width=2.1cm},
+      ll/.style={swiline,thick},
+      m/.style={-{Stealth[length=1.6mm]},font=\tiny},
+      r/.style={-{Stealth[length=1.6mm]},dashed,font=\tiny}]
+    \foreach \x/\nm/\txt in {0/gui/App (gui.py), 2.9/svc/ReservationService, 5.8/repo/Repository + SQLite, 8.7/dom/domain.py, 11.6/ntf/Notifier} {
+      \node[hd] (\nm) at (\x,0) {\txt};
+      \draw[ll] (\x,-0.25) -- (\x,-4.55);
+    }
+    \draw[m] (0,-0.6) -- node[above]{confirm(id)} (2.9,-0.6);
+    \draw[m] (2.9,-1.0) -- node[above]{transaction(): \textbf{BEGIN IMMEDIATE}} (5.8,-1.0);
+    \draw[m] (2.9,-1.4) -- node[above]{get(id), for\_place(place\_id)} (5.8,-1.4);
+    \draw[m] (2.9,-1.8) -- node[above]{confirm(r, others, place, now)} (8.7,-1.8);
+    \draw[r] (8.7,-2.2) -- node[above]{r.state = CONFIRMED} (2.9,-2.2);
+    \draw[m] (2.9,-2.6) -- node[above]{save(r); \textbf{COMMIT}} (5.8,-2.6);
+    \draw[m] (2.9,-3.0) -- node[above]{reservation\_changed(r) \ [po commitu]} (11.6,-3.0);
+    \draw[swimuted] (2.6,-3.25) rectangle (12.2,-4.45);
+    \node[font=\tiny\bfseries,anchor=north west,fill=white,draw=swimuted] at (2.6,-3.25) {alt [kolize]};
+    \draw[r,badred] (8.7,-3.7) -- node[above,text=badred]{RuleViolation(\dots conflicts with <id>)} (2.9,-3.7);
+    \draw[m,badred] (2.9,-4.15) -- node[above,text=badred]{\textbf{ROLLBACK}, žádná notifikace} (5.8,-4.15);
+  \end{tikzpicture}
+
+  \vspace{2pt}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+\begin{lstlisting}[language=Python,basicstyle=\ttfamily\tiny]
+# src/parking/service.py:88  (ADR-04)
+def _transition(self, reservation_id, rule):
+    with self._repo.transaction():  # BEGIN IMMEDIATE
+        r = self._repo.get(reservation_id)
+        ...
+        rule(r, self._repo.for_place(r.place_id),
+             self._clock())
+        self._repo.save(r)          # COMMIT on exit
+    if r.state != before:
+        self._notify(r)             # after commit
+\end{lstlisting}
+    \column{0.45\textwidth}
+    \scriptsize
+    \textbf{Shoda s H1} potvrzena hodnotiteli (A3 \yes) a testem\\
+    \fp{test\_service.py:76} \texttt{test\_approve\_with\_conflict\_is\_\allowbreak rolled\_back\_and\_not\_notified}.\\[3pt]
+    Selhání notifikace nemění výsledek: \fp{test\_service.py:90}.\\[3pt]
+    Zámek \texttt{BEGIN IMMEDIATE}: \fp{repository.py:56}, timeout 5\,s (\fp{:20}) \ra{} \texttt{StoreBusy} (\fp{:23}).
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}[fragile]{A3 \textperiodcentered{} Detailed Design: Availability \& Confirmation decision}{C05, DD-1 \dots{} DD-9}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \scriptsize
+    \textbf{Jednotka (DD-1):} uvnitř Reservation Management, \fp{domain.py}: \texttt{evaluate\_availability}, \texttt{is\_available}, \texttt{overlaps\_interval}, \texttt{confirm}, \texttt{approve}, \texttt{\_require\_not\_started}, \texttt{\_require\_no\_conflict}. Hranice = \texttt{ReservationService}.\\[3pt]
+    \textbf{Kontrakt DD-4} \texttt{evaluate\_availability(place\_id, start, end, existing, exclude\_id) -> AvailabilityResult}
+    \begin{itemize}\setlength\itemsep{0pt}
+      \item \textbf{Pre:} všechny \texttt{datetime} timezone-aware (UTC)
+      \item \textbf{Post:} \texttt{INVALID\_INTERVAL} $\Leftrightarrow$ \texttt{end <= start}; \texttt{conflicts} = id \texttt{CONFIRMED} rezervací téhož místa (mimo \texttt{exclude\_id}) s překryvem, v pořadí \texttt{existing}; \texttt{existing} beze změny
+      \item \textbf{Failures:} obchodní výsledek není výjimka; naive $\times$ aware \ra{} \texttt{TypeError} (chyba volajícího)
+      \item \textbf{Side effects:} žádné (bez I/O, bez hodin)
+    \end{itemize}
+    \textbf{Návrhová změna DD-4 (\texttt{bbe817b}):} výsledek nese důvod -- \texttt{AVAILABLE | UNAVAILABLE | INVALID\_INTERVAL} + id kolizí místo \texttt{bool}.
+    \column{0.48\textwidth}
+\begin{lstlisting}
+confirm(X, existing, place, now):   # DD-8
+ 1 if X.state != DRAFT:  fail "cannot confirm"
+ 2 if now >= X.start:    fail "already started"
+ 3 if place.requires_approval:
+       X.state = PENDING_APPROVAL; return
+ 4 _require_no_conflict(X, existing)
+     -> evaluate_availability(..., exclude_id=X.id)
+        UNAVAILABLE -> fail "conflicts with <ids>"
+ 5 X.state = CONFIRMED
+\end{lstlisting}
+    \scriptsize
+    \begin{tabularx}{\linewidth}{@{}lL@{}}
+      \toprule
+      \textbf{DT} & \textbf{Rozhodnutí (pořadí určuje ohlášenou chybu)} \\
+      \midrule
+      C1 & volné místo \ra{} \texttt{CONFIRMED} \\
+      C2 & kolize \ra{} chyba s id, zůstává \texttt{DRAFT} \\
+      C3/C4 & místo se schválením \ra{} \texttt{PENDING}, kolize odložena \\
+      C5 & \texttt{now >= start} \ra{} pozdě, i když je kolize \\
+      C6 & jen \texttt{DRAFT}; stav se kontroluje první \\
+      \bottomrule
+    \end{tabularx}
+    \muted{Kód: \fp{domain.py:89} (evaluate), \fp{:124} (no\_conflict), \fp{:135} (confirm), \fp{:153} (approve). C06 D1--D5 \yes.}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{A4 \textperiodcentered{} Verification \& Evidence}{baseline \texttt{743fb2a}, 88 testů OK}
+  \denser
+  \begin{tabularx}{\textwidth}{@{}P{1.55cm}P{4.2cm}LP{1.0cm}@{}}
+    \toprule
+    \textbf{Případ} & \textbf{Test} & \textbf{Oracle: expected \ra{} observed} & \textbf{Výsledek} \\
+    \midrule
+    pozitivní (hranice BR-01) & \fp{test\_detailed\_design.py:50} \texttt{DTAvailability.test\_DT\_A1\_touching\_on\_the\_left\_is\_available}
+      & spec. OP-02/OP-03: navazující \texttt{[08,10)} a \texttt{[10,11)} se nepřekrývají \ra{} \texttt{AVAILABLE}; observed \texttt{AVAILABLE} & OK \\
+    negativní (souběh, REQ-04) & \fp{test\_concurrency.py:100} \texttt{test\_two\_concurrent\_conflicting\_confirmations\_confirm\_at\_most\_one}
+      & 2 vlákna, 2 spojení, 1 soubor SQLite, okno 0,2\,s mezi kontrolou a zápisem \ra{} přesně 1 \texttt{CONFIRMED}, 1 \texttt{DRAFT}, 1 chyba; observed totéž & OK \\
+    hraniční (čas) & \fp{test\_detailed\_design.py:181} \texttt{DTConfirm.test\_DT\_C5\_at\_or\_after\_start\_\dots}
+      & \texttt{now == start} i po něm \ra{} zamítnuto i při kolizi, stav beze změny & OK \\
+    nezávislý oracle & \fp{test\_detailed\_design.py:105} \texttt{test\_DD4\_BR01\_matches\_a\_shared\_hour\_on\_a\_grid}
+      & 100 dvojic intervalů: expected = \uv{sdílí aspoň jeden hodinový slot}, ne vzorec z kódu & OK \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{3pt}
+  \scriptsize
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \textbf{Testy opravdu ověřují claim (mutace):}\\
+    M1 \texttt{<} \ra{} \texttt{<=} (navazující kolidují): 8 FAIL \textperiodcentered{}
+    M3 bez \texttt{exclude\_id}: 2 FAIL (jen C05) \textperiodcentered{}
+    M6 čas před stavem: 1 FAIL \textperiodcentered{}
+    M9 kolize bez id: 3 FAIL. Každou z M1--M9 zachytí aspoň 1 test z DD.
+    Bez zámku: testy souběhu FAIL (C06 F3, ověřeno hodnotiteli).
+    \column{0.47\textwidth}
+    \textbf{C04 quality criterion (time behaviour Confirm):}\\
+    QC-1 p95 $\le$ 100\,ms (1 instance, 10\,000/místo): Linux 30--80\,ms, Windows na adaptéru 40--57\,ms (10/10), 1 běh 150\,ms (pravděpodobně baterie) \ra{} \textbf{splněno ve 23 ze 24 běhů}.\\
+    QC-2 0 chyb zámku (2 procesy $\times$ 200, opravené měření): Windows 1--2/400 (16 běhů), Linux 1/400 (4 běhy) \ra{} \textbf{nesplněno}; při 1\,000/místo 0/400, max.~čekání 2,6\,s.
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{A5 \textperiodcentered{} C06 Findings \& Engineering Decision}{F1 a F2 (oba C04 / D4): ověřeno, opraveno, doloženo}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+    \begin{block}{F1 -- měření QC-2 v nesprávném kontextu}
+      \scriptsize
+      \textbf{Technické ověření:} \fp{confirm\_latency.py:105-114}: \texttt{2 $\times$ runs // 2} = 2 $\times$ 100 ve vláknech jednoho procesu; \fp{:124-125} sčítá solo + souběžná. G4: instance = samostatný proces.\\
+      \textbf{Rozhodnutí:} ACCEPT. Směr D4 platí (index nepomáhá, QC-1 OK, QC-2 při 10\,000 neplatí), neplatí kvantifikace ani spouštěč.\\
+      \textbf{Akce:} 2 procesy $\times$ 200 souběžných, QC-1 solo zvlášť (\texttt{ffb9c70}); přeměřeno 6$\times$ při 10\,000/místo + 100, 1\,000, 50\,000.\\
+      \textbf{Closure evidence:} \texttt{da3d858}: QC-2 1--2/400 (dřív \uv{1/400} z poloviční zátěže), 0/400 při 1\,000; D4 a spouštěč ADR-04 opraveny. Linux (review, \texttt{63cbc0e}): 1/400 ve 4 bězích \ra{} \textbf{CLOSED}
+    \end{block}
+    \column{0.48\textwidth}
+    \begin{block}{F2 -- StoreBusy při refresh/vypršení}
+      \scriptsize
+      \textbf{Technické ověření:} \fp{gui.py:77-84} \texttt{\_guard} volá \texttt{refresh()} až za \texttt{except}; \fp{:86-89} \texttt{\_tick} bez ošetření; \fp{:91-94} \texttt{refresh()} \ra{} \texttt{expire\_due()} \ra{} \texttt{transaction()}.\\
+      \textbf{Dopad:} data konzistentní (BR-02 drží), ale uživatel nedostane hlášku a tabulka se neobnoví.\\
+      \textbf{Akce:} \texttt{refresh()} chytá \texttt{StoreBusy} a tabulku překreslí; \texttt{\_guard} ukáže \uv{Busy}, \texttt{\_tick} jen odloží vypršení (\texttt{3021f97}).\\
+      \textbf{Closure evidence:} \texttt{test\_concurrency.ExpiryWhileStoreBusy} (2 testy) projde; na původním \texttt{gui.py} GUI test padá na \texttt{StoreBusy} (ověřil i reviewer) \ra{} \textbf{CLOSED}
+    \end{block}
+  \end{columns}
+  \vspace{4pt}
+  \callout{\scriptsize \textbf{Co obhajujeme a co přiznáváme:} spec \ra{} architektura \ra{} DD \ra{} kód \ra{} testy drží pohromadě (C06: R1--R5, A1--A4, D1--D5 vše YES). Nálezy z C04 (Q2, Q3 PARTLY) jsou opravené a zreviewované, připomínka z review (zablokování měření) opravena v \texttt{322bc58}. Zůstává kvalita samotná: QC-2 je nesplněné (vědomě přijato v D4); QC-1 je na adaptéru stabilní, rozdíl 77--80 vs.\ 30--50\,ms na Linuxu zůstává nevysvětlený.}
+\end{frame}
+
+% =====================================================================
+\section{B -- Risk Assessment}
+
+\begin{frame}{B \textperiodcentered{} Risk register -- přehled}{min. 4 rizika, min. 3 kategorie}
+  \denser
+  \begin{tabularx}{\textwidth}{@{}P{1.9cm}LP{0.55cm}P{1.75cm}P{1.45cm}P{1.75cm}@{}}
+    \toprule
+    \textbf{ID / kategorie} & \textbf{Příčina \ra{} nejistá událost \ra{} důsledek} & \textbf{L/I} & \textbf{Priorita} & \textbf{Strategie} & \textbf{Actual residual} \\
+    \midrule
+    \textbf{R-01} People / Resources & 60\,\% commitů a klíčový kód (služba, testy souběhu, měření) od 1 člena \ra{} jeho nedostupnost \ra{} uzavření F1/F2 a CP2 se zpozdí & 2/3 & \pHIGH{6} & MITIGATE & LOW (2), přijato (rozhodnuto 30.\,10.) \\
+    \textbf{R-02} Technical / Quality & zámek celé SQLite + lineární průchod historie \ra{} čekání $>$ 5\,s při 2 instancích \ra{} Confirm skončí StoreBusy & 2/2 & \pMED{4} & ACCEPT + monitor & MEDIUM (4), přijato na správném měření \\
+    \textbf{R-03} Release / Operation & evidence a README jen z 1 Linux stroje \ra{} na Windows se nereprodukuje (QC-1 94,7\,ms) \ra{} tvrzení nelze obhájit & 2/2 & \pMED{4} & MITIGATE & LOW (2), podmínka: měřit na adaptéru \\
+    \textbf{R-04} Schedule / Integration & plánovaný HTTP adaptér (README CP1, AD-04) nezačat, termín CP2 v plánu chybí \ra{} pozdní integrace \ra{} neověřené chování v CP2 & 2/2 & \pMED{4} & MITIGATE (tým: HTTP v CP2) & LOW (2), adaptér + 8 testů \\
+    \textbf{R-05} Security / Privacy & role se neověřují (F6) \ra{} VIP žádost schválí neoprávněná osoba \ra{} obejití schvalování v0.2 & 1/2 & \pLOW{2} & ACCEPT & LOW (2), přehodnoceno po HTTP \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{4pt}
+  \scriptsize
+  \textbf{Není riziko, ale issue (už nastalo):} \textbf{I-01} = C06 F2 -- uzavřeno \texttt{3021f97} \textperiodcentered{} \textbf{I-02} = C06 F1 -- uzavřeno \texttt{ffb9c70} + \texttt{da3d858} \textperiodcentered{} \textbf{I-03} drobné nekonzistence dokumentace -- opraveno \texttt{da3d858} \textperiodcentered{} \textbf{I-04} zablokování měření (review) -- opraveno \texttt{322bc58}. \textbf{Assumption:} 10\,000 rezervací/místo $\approx$ 10 let provozu -- předpoklad, ne data (Unknown z C01). Plný registr: \fp{docs/evidence-and-evolution.md}, sekce C07.
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{B \textperiodcentered{} Priority matrix (initial, před ošetřením)}
+  \begin{columns}[c]
+    \column{0.5\textwidth}
+    \centering
+    \begin{tikzpicture}[x=1.75cm,y=1.05cm]
+      \foreach \lv in {1,2,3} \foreach \iv in {1,2,3} {
+        \pgfmathtruncatemacro{\score}{\lv*\iv}
+        \ifnum\score>5 \def\cellc{ragR}\else\ifnum\score>2 \def\cellc{ragA}\else\def\cellc{ragG}\fi\fi
+        \fill[\cellc,draw=white,line width=1.5pt] (\iv-1,\lv-1) rectangle (\iv,\lv);
+        \node[font=\tiny,color=swimuted,anchor=north east] at (\iv-0.03,\lv-0.03) {\score};
+      }
+      \foreach \iv/\txt in {1/1 Low,2/2 Medium,3/3 High} \node[font=\scriptsize] at (\iv-0.5,-0.3) {\txt};
+      \foreach \lv/\txt in {1/1 Low,2/2 Medium,3/3 High} \node[font=\scriptsize,anchor=east] at (-0.08,\lv-0.5) {\txt};
+      \node[font=\scriptsize\bfseries] at (1.5,-0.7) {Impact (I)};
+      \node[font=\scriptsize\bfseries,rotate=90] at (-1.0,1.5) {Likelihood (L)};
+      \node[font=\scriptsize\bfseries] at (2.5,1.5) {R-01};
+      \node[font=\scriptsize\bfseries,align=center] at (1.5,1.5) {R-02\\ R-03 R-04};
+      \node[font=\scriptsize\bfseries] at (1.5,0.5) {R-05};
+    \end{tikzpicture}
+    \column{0.48\textwidth}
+    \scriptsize
+    \textbf{Zdůvodnění L a I}
+    \begin{itemize}\setlength\itemsep{1pt}
+      \item \textbf{R-01 L=2:} 24 ze 40 commitů od 1 člena; nikdo další zatím neprovedl čistý checkout + měření. \textbf{I=3:} ohrožuje uzavření F1/F2 před obhajobou.
+      \item \textbf{R-02 L=2:} 1--2/400 chyb při 10\,000/místo (Windows), 1/400 (Linux), hodnotitelé 2--3/400; tento objem je ale předpoklad pro $\approx$ 10 let. \textbf{I=2:} BR-02 drží, operace jen selže s \uv{try again}.
+      \item \textbf{R-03 L=2:} QC-1 na Windows hodnotitelů 94,7\,ms (rezerva 5\,\%), README jen bash. \textbf{I=2:} oslabí evidenci, nerozbije funkci.
+      \item \textbf{R-04 L=2:} adaptér nezačat, termín CP2 neplánován. \textbf{I=2:} lze obnovit zúžením rozsahu.
+      \item \textbf{R-05 L=1:} lokální aplikace bez víceuživatelského provozu. \textbf{I=2:} obejití v0.2 schvalování.
+    \end{itemize}
+    \muted{Skóre L $\times$ I jen třídí pozornost, není to předpověď.}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\newcommand{\riskrow}[2]{\textbf{#1} & #2 \\ \midrule}
+\newcommand{\riskrowlast}[2]{\textbf{#1} & #2 \\ \bottomrule}
+
+\begin{frame}{B \textperiodcentered{} R-01 People / Resources}{\pHIGH{6} \ra{} MITIGATE}
+  \denser
+  \begin{tabularx}{\textwidth}{@{}P{2.6cm}L@{}}
+    \toprule
+    \riskrow{ID \& statement}{R-01: Implementaci a evidenci C02--C04 (\fp{service.py}, \fp{test\_concurrency.py}, \fp{confirm\_latency.py}; 24 ze 40 commitů) napsal hlavně jeden člen \ra{} při jeho nedostupnosti nikdo neopraví F1/F2 ani nezopakuje měření \ra{} uzavření C06 findings a příprava CP2 se zpozdí.}
+    \riskrow{Category}{People / Resources}
+    \riskrow{Initial L / I / priority}{L=2, I=3 \ra{} \pHIGH{6}. Zastupitelnost nebyla nikdy vyzkoušena; C05 vytvořil také jediný člen (DD + testy).}
+    \riskrow{Strategy}{MITIGATE -- omezit single point of failure.}
+    \riskrow{Treatment / owner / due}{Opravy F1/F2 udělá jiný člen než autor původního kódu, s review autora (O.~Maliňák); čistý checkout + testy + měření podle README na druhém stroji (Windows). Owner: R.~Gřegoř, do 2026-11-01.}
+    \riskrow{Effectiveness evidence}{F1 a F2 opravil R.~Gřegoř (\texttt{3021f97}, \texttt{ffb9c70}), měření C04 na jeho stroji s Windows. Review O.~Maliňák 2026-11-02 (\texttt{63cbc0e}): čistý checkout na Linuxu 80 OK, test proti původnímu \fp{gui.py} padá, přeměření QC-2.}
+    \riskrow{Expected residual}{L=1, I=2 \ra{} \pLOW{2}, pokud zastupitelnost funguje.}
+    \riskrow{Actual residual}{\pLOW{2} -- oprava, měření i review udělali různí členové; zastupitelnost ověřená na F1 a F2.}
+    \riskrow{Acceptance}{Přijal R.~Gřegoř za tým, rozhodnuto 2026-10-30 s podmínkou review; podmínka splněna 2026-11-02. Contingency: dvojice (autor + reviewer) u každé další opravy.}
+    \riskrowlast{Monitoring / trigger}{Trigger: oprava bez review od jiného člena nebo selhání čistého buildu. Další přezkum: C08 (2026-11-02).}
+  \end{tabularx}
+\end{frame}
+
+\begin{frame}{B \textperiodcentered{} R-02 Technical / Quality}{\pMED{4} \ra{} ACCEPT + monitoring}
+  \denser
+  \begin{tabularx}{\textwidth}{@{}P{2.6cm}L@{}}
+    \toprule
+    \riskrow{ID \& statement}{R-02: ADR-04 řadí zápisy zámkem celé SQLite a Confirm v zámku prochází celou historii místa \ra{} se 2 instancemi a rostoucí historií čeká potvrzení déle než \texttt{LOCK\_TIMEOUT} 5\,s \ra{} operace skončí \texttt{StoreBusy}, uživatel musí opakovat (BR-02 zůstává splněno).}
+    \riskrow{Category}{Technical / Quality (C04 QC-2, riziko C05 \uv{lineární průchod uvnitř zámku})}
+    \riskrow{Initial L / I / priority}{L=2, I=2 \ra{} \pMED{4}. Hodnotitelé: 2--3/400 chyb při 10\,000/místo, 0/400 při 1\,000, ale max.~čekání 2,4\,s. Objem 10\,000 je předpoklad.}
+    \riskrow{Strategy}{ACCEPT (D4): ADR-04 a schéma beze změny, index QC-2 nesplní (1/400 i s indexem). Přijetí musí stát na správném měření (F1).}
+    \riskrow{Treatment / owner / due}{Měření opraveno na 2 procesy $\times$ 200 (\texttt{ffb9c70}) a přeměřeno (\texttt{da3d858}). Owner: R.~Gřegoř, hotovo 2026-10-26.}
+    \riskrow{Effectiveness evidence}{Windows, 16 běhů při 10\,000/místo: 1--2/400 chyb; Linux (review), 4 běhy: 1/400; 1\,000/místo: 0/400, max.~čekání 2,6\,s; 50\,000/místo: 7/400.}
+    \riskrow{Expected residual}{L=2, I=2 \ra{} \pMED{4} (přijetí riziko nesnižuje).}
+    \riskrow{Actual residual}{\pMED{4} -- přijato, tentokrát na číslech ze správné zátěže.}
+    \riskrow{Acceptance \& contingency}{Přijímá tým pro CP2 (první rok $\approx$ 1\,000 rez./místo). Contingency: filtr v SQL podle stavu a intervalu nebo úklid historie (C05).}
+    \riskrowlast{Monitoring / trigger}{Trigger: $>$ 1\,000 rezervací/místo, nebo první chyba zámku v měření 2 procesů $\times$ 200 při aktuálním objemu \ra{} znovu otevřít ADR-04. Indikátor: max.~čekání (při 1\,000 už 2,6\,s z 5\,s).}
+  \end{tabularx}
+\end{frame}
+
+\begin{frame}{B \textperiodcentered{} R-03 Release / Operation}{\pMED{4} \ra{} MITIGATE \ra{} \pLOW{2}}
+  \denser
+  \begin{tabularx}{\textwidth}{@{}P{2.6cm}L@{}}
+    \toprule
+    \riskrow{ID \& statement}{R-03: Evidence C04 a návod ke spuštění vznikly jen na jednom vývojovém stroji (Linux, README jen v bash syntaxi) \ra{} na demonstračním stroji s Windows se příkazy podle README nespustí nebo QC-1 překročí 100\,ms \ra{} tvrzení QC-1 nelze při obhajobě reprodukovat.}
+    \riskrow{Category}{Release / Operation}
+    \riskrow{Initial L / I / priority}{L=2, I=2 \ra{} \pMED{4}. C06 na Windows: QC-1 p95 94,7\,ms (rezerva 5\,\%), ve 2 procesech 91--103\,ms; PowerShell varianta jen v evidence C05.}
+    \riskrow{Strategy}{MITIGATE}
+    \riskrow{Treatment / owner / due}{README doplnit o PowerShell příkazy; změřit QC-1 i na Windows, výsledky uvádět po prostředích; zjistit příčinu odlehlého běhu (P2). Owner: R.~Gřegoř, hotovo 2026-11-02.}
+    \riskrow{Effectiveness evidence}{README s PowerShell (\texttt{da3d858}); čistý checkout \texttt{63cbc0e} i \texttt{743fb2a} podle README na Windows: 80 / 88 testů OK. QC-1 na Windows: 26.\,10. 5 z 6 běhů 46--67\,ms, 1 běh 150\,ms; 2.\,11. \textbf{na adaptéru 10 z 10 běhů 40--57\,ms} (\texttt{a65df2a}).}
+    \riskrow{Expected residual}{L=1, I=2 \ra{} \pLOW{2}}
+    \riskrow{Actual residual}{\pLOW{2} -- spuštění podle README ověřené, QC-1 na adaptéru s rezervou $\ge$ 43\,\%. Odlehlý běh pravděpodobně na baterii (neověřeno), proto podmínka: měřit a obhajovat na adaptéru.}
+    \riskrow{Acceptance}{R.~Gřegoř za tým, 2026-11-02; contingency: obhajovat na stroji s doloženým měřením, na síťovém napájení; 94,7\,ms hodnotitelů (jiný stroj) říct otevřeně.}
+    \riskrowlast{Monitoring / trigger}{Trigger: p95 QC-1 $>$ 90\,ms na kterémkoli vykázaném stroji při měření na adaptéru; u každého měření zapsat stav napájení.}
+  \end{tabularx}
+\end{frame}
+
+\begin{frame}{B \textperiodcentered{} R-04 Schedule / Integration \textperiodcentered{} R-05 Security / Privacy}
+  \denser
+  \begin{columns}[T]
+    \column{0.495\textwidth}
+    \textbf{R-04} \pMED{4} \ra{} MITIGATE \ra{} \pLOW{2}\\[2pt]
+    \begin{tabularx}{\linewidth}{@{}P{1.75cm}L@{}}
+      \toprule
+      \riskrow{Statement}{README plánuje HTTP adaptér (CP1 walking skeleton, AD-04), který neexistuje; DD-4 předpokládá aware UTC vstup \ra{} adaptér psaný těsně před CP2 \ra{} \texttt{TypeError} \ra{} HTTP 500, neověřený druhý proces nad SQLite, nehotová demonstrace.}
+      \riskrow{Initial}{L=2 (nezačato, termín CP2 v plánu týmu chybí), I=2 \ra{} MEDIUM (4)}
+      \riskrow{Decision}{Tým 2026-11-02: CP2 zahrnuje HTTP klienta \ra{} MITIGATE místo navrženého AVOID.}
+      \riskrow{Treatment}{Tenký adaptér nad službou hned, ne před CP2: \texttt{POST /reservations}, \texttt{GET /reservations/<id>}, jen stdlib (D5). Owner: R.~Gřegoř, hotovo \texttt{1670c5c}.}
+      \riskrow{Evidence}{8 testů \fp{test\_http\_api.py} (kontrola z README, čas bez offsetu \ra{} 400); mutace chyceny; \texttt{run\_api.py} + \texttt{curl}.}
+      \riskrow{Expected / actual}{LOW (2) / \pLOW{2}. Termín CP2 dál chybí -- to je planning gap (C03), ne toto riziko.}
+      \riskrowlast{Trigger}{CP2 bude chtít další operace přes HTTP (confirm, approve) nebo přihlášení}
+    \end{tabularx}
+    \column{0.495\textwidth}
+    \textbf{R-05} \pLOW{2} \ra{} ACCEPT (přehodnoceno)\\[2pt]
+    \begin{tabularx}{\linewidth}{@{}P{1.75cm}L@{}}
+      \toprule
+      \riskrow{Statement}{Role se neověřují (C03 F6), hláška kolize ukazuje id cizí rezervace \ra{} při víceuživatelském provozu schválí VIP žádost neoprávněná osoba \ra{} obejití schvalování v0.2.}
+      \riskrow{Initial}{L=1 (lokální aplikace, přihlášení C01--C05 nevyžaduje), I=2 \ra{} LOW (2)}
+      \riskrow{Trigger nastal}{2026-11-02 přibyl HTTP klient (R-04). API poslouchá jen na \texttt{127.0.0.1}, umí jen vytvořit \texttt{DRAFT} a číst podle id; approve/cancel přes HTTP nejdou. Nově: čtení cizí rezervace pro toho, kdo zná id.}
+      \riskrow{Expected / actual}{L=1, I=2 \ra{} LOW (2) / LOW (2), přijato i po přehodnocení}
+      \riskrow{Acceptance}{tým; CP2 nepožaduje přihlášení, rozhodující operace zůstávají v GUI}
+      \riskrowlast{Trigger}{přihlášení, HTTP operace měnící stav, API mimo \texttt{127.0.0.1}, víc uživatelů nad jednou DB}
+    \end{tabularx}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\section{C -- Project Status}
+
+\begin{frame}{C01 \textperiodcentered{} Executive Project Status}{Project: ParkingReservations \textperiodcentered{} Owner: R.~Gřegoř}
+  \small
+  \begin{columns}[T]
+    \column{0.49\textwidth}
+    \begin{block}{Project / team}
+      \footnotesize Rezervace parkovacích míst \textperiodcentered{} ParkingCrew (4 členové)\\
+      Python 3.12+ stdlib, SQLite, tkinter GUI + HTTP API
+    \end{block}
+    \begin{block}{Reporting baseline}
+      \footnotesize \texttt{main} = \texttt{743fb2a} (2026-11-02) \textperiodcentered{} report 2026-11-02\\
+      čistý checkout: Windows 88 OK (\texttt{743fb2a}), Linux 80 OK (\texttt{0c263f0})
+    \end{block}
+    \column{0.49\textwidth}
+    \begin{block}{Overall status}
+      \footnotesize \AMBER{} \textbf{AT RISK} -- jádro i HTTP walking skeleton jsou implementované a ověřené, C06 findings uzavřené a zreviewované, rizika kromě přijatého R-02 jsou LOW. AMBER jen proto, že termín CP2 v plánu chybí a realističnost dodávky nejde posoudit.
+    \end{block}
+    \begin{block}{Top delivery constraint}
+      \footnotesize Termín CP2 a rozsah HTTP API pro CP2 (jen create + read, nebo i confirm/approve) nejsou zapsané. C04: QC-2 je nesplněné (přijato v D4).
+    \end{block}
+  \end{columns}
+  \vspace{3pt}
+  \callout{\footnotesize \textbf{Decision / support required:} (1) termín CP2 a rozsah HTTP API pro CP2 -- rozšíření o operace měnící stav otevírá R-05 (přihlášení); (2) potvrdit přijetí nesplněného QC-2 pro deklarovaný horní odhad (D4). \textbf{Owner:} tým + cvičící \textperiodcentered{} \textbf{dnes} 2026-11-02 (C08).}
+\end{frame}
+
+\begin{frame}{C02 \textperiodcentered{} Scope \& Delivery Evidence}{dokument $\neq$ kód $\neq$ ověřené chování}
+  \denser
+  \begin{tabularx}{\textwidth}{@{}P{2.0cm}ccccL@{}}
+    \toprule
+    \textbf{Capability} & \textbf{Specified} & \textbf{Designed} & \textbf{Implemented} & \textbf{Verified} & \textbf{Evidence / gap} \\
+    \midrule
+    Create & \yes & \yes & \yes & \yes & OP-01, REQ-01; C03 G3; \texttt{service.create}; \texttt{test\_domain} OP01, \texttt{test\_service:54} (CP1 read-back \texttt{DRAFT}) \\
+    Availability & \yes & \yes & \yes & \yes & OP-02, BR-01/02; DD-4, DT-A1..A12; \texttt{domain.py:89}; 100-pair grid oracle, mutace M1/M3/M4/M8 \\
+    Confirm / Approval & \yes & \yes & \yes & \yes & OP-03/05, statechart v0.2; ADR-04, DD-8; REQ-04/06 souběh OK; vypršení při \texttt{StoreBusy} od \texttt{3021f97} (\texttt{ExpiryWhileStoreBusy}) \\
+    Cancel & \yes & \partly & \yes & \yes & OP-04, BR-03; jen C03 G3 (mimo jednotku DD); \texttt{test\_domain} OP04, Cancel $\times$ Confirm souběh \\
+    HTTP API (CP1 skeleton) & \yes & \yes & \yes & \yes & README CP1, AD-04; D5, G4; \texttt{http\_api.py} (\texttt{1670c5c}); 8 testů \texttt{test\_http\_api} vč.\ kontroly z README, mutace chyceny \\
+    Quality criterion (C04) & \yes & \yes & \yes & \partly & měření ve správném kontextu (\texttt{ffb9c70}, \texttt{da3d858}), Linux (review) i Windows na adaptéru (\texttt{a65df2a}). QC-1 splněno ve 23 ze 24 běhů. QC-2 \textbf{nesplněno}: 1--2/400 při 10\,000/místo, přijato v D4 \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{6pt}
+  \callout{\footnotesize \textbf{Most important gap:} QC-2 při deklarovaném horním odhadu neplatí (vědomé rozhodnutí D4, spouštěč pro ADR-04), proto C04 jen \partly, ne \yes. QC-1 je na adaptéru stabilní (10/10), odlehlý běh 150\,ms má jen pravděpodobné vysvětlení (baterie).}
+\end{frame}
+
+\begin{frame}{C03 \textperiodcentered{} Schedule, Resources \& Dependencies}{návrh plánu týmu}
+  \denser
+  \begin{tabularx}{\textwidth}{@{}P{3.6cm}P{1.7cm}P{1.3cm}P{1.5cm}L@{}}
+    \toprule
+    \textbf{Milestone / deliverable} & \textbf{Owner} & \textbf{Planned} & \textbf{Actual / forecast} & \textbf{Status \& reason} \\
+    \midrule
+    F2 closure: StoreBusy v \texttt{refresh}/\texttt{\_guard}/\texttt{\_tick} + test & R.~Gřegoř & 2026-10-30 & 2026-10-26 & \GREEN{} hotovo, \texttt{3021f97} \\
+    F1 closure: skript 2 procesy $\times$ 200, přeměření, evidence + D4 & R.~Gřegoř & 2026-10-31 & 2026-10-26 & \GREEN{} hotovo, \texttt{ffb9c70}, \texttt{da3d858} \\
+    Integration/build: čistý checkout + testy podle README (Windows, Linux) & R.~Gřegoř, O.~Maliňák & 2026-11-01 & 2026-11-02 & \GREEN{} Win 88 OK (\texttt{743fb2a}), Linux 80 OK (\texttt{0c263f0}) \\
+    Review oprav F1/F2 druhým členem & O.~Maliňák & 2026-11-01 & 2026-11-02 & \GREEN{} hotovo, \texttt{63cbc0e} (o 1 den později) \\
+    Příčina kolísání QC-1 na Windows & R.~Gřegoř & 2026-11-01 & 2026-11-02 & \GREEN{} 10/10 na adaptéru (\texttt{a65df2a}); příčina jen pravděpodobná \\
+    HTTP walking skeleton (R-04, rozhodnuto 11/02) & R.~Gřegoř & -- & 2026-11-02 & \GREEN{} \texttt{1670c5c}, 8 testů \\
+    CP2 preparation: termín a rozsah HTTP & R.~Gřegoř + tým & 2026-11-02 & -- & \RED{} \textbf{planning gap:} termín CP2 v plánu týmu chybí \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{5pt}
+  \begin{columns}[T]
+    \column{0.49\textwidth}
+    \begin{block}{Capacity / single point of failure}
+      \scriptsize 4 členové; 24 ze 40 commitů od O.~Maliňáka. F1/F2 opravil R.~Gřegoř, zreviewoval O.~Maliňák -- zastupitelnost ověřená (R-01 LOW). K.~Kupka a O.~Kulčyckyj mají první úkoly až v P4/P5.
+    \end{block}
+    \column{0.49\textwidth}
+    \begin{block}{External / critical dependency}
+      \scriptsize Termín CP2 a rozsah HTTP API od cvičícího. Notification Service je jen stub (\texttt{LogNotifier}) -- pro demo není kritická.
+    \end{block}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{C04 \textperiodcentered{} Top Risks, Treatment \& Residual}{neověřené opatření nesnižuje actual risk}
+  \denser
+  \begin{tabularx}{\textwidth}{@{}LP{0.8cm}P{1.3cm}P{2.8cm}P{1.9cm}P{1.9cm}@{}}
+    \toprule
+    \textbf{Risk / source} & \textbf{Initial L/I} & \textbf{Strategy} & \textbf{Treatment + owner} & \textbf{Expected / actual residual} & \textbf{Trigger / status} \\
+    \midrule
+    \textbf{R-02} zámek celé SQLite \ra{} čekání $>$ 5\,s \ra{} StoreBusy & 2/2 MED & ACCEPT + monitor & měření opraveno a zopakováno na 2 strojích (20 běhů); R.~Gřegoř & 2/2 MED / MED (4), přijato & $>$ 1\,000/místo nebo 1.~chyba zámku \\
+    \midrule
+    \textbf{R-03} evidence z 1 Linux stroje \ra{} na Windows se QC-1 nepotvrdí \ra{} tvrzení nelze obhájit & 2/2 MED & MITIGATE & README PowerShell, čistý checkout a 10 běhů QC-1 na Windows na adaptéru (hotovo); R.~Gřegoř & 1/2 LOW / LOW (2) & podmínka: měřit na adaptéru \\
+    \midrule
+    \textbf{R-04} HTTP adaptér nezačat \ra{} pozdní integrace \ra{} neověřené CP2 & 2/2 MED & MITIGATE (tým: HTTP v CP2) & walking skeleton + 8 testů (\texttt{1670c5c}); R.~Gřegoř & 1/2 LOW / LOW (2) & CP2 bude chtít další HTTP operace \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{6pt}
+  \callout{\scriptsize \textbf{Open issues / confirmed defects -- ne budoucí rizika:} žádný otevřený.\\
+  \textbf{I-01} (C06 F2) uzavřeno \texttt{3021f97} \textperiodcentered{} \textbf{I-02} (C06 F1) uzavřeno \texttt{ffb9c70} + \texttt{da3d858} \textperiodcentered{} \textbf{I-03} dokumentace opravena \texttt{da3d858} \textperiodcentered{} \textbf{I-04} zablokování měření (review) opraveno \texttt{322bc58}.\\
+  R-01 už mezi top riziky není: LOW (2), přijato R.~Gřegořem za tým. R-05 přehodnoceno po přidání HTTP API, zůstává LOW (2).}
+\end{frame}
+
+\begin{frame}{C05 \textperiodcentered{} Next Action Plan}{deliverable + 1 owner + deadline + ověřitelný DoD}
+  \denser
+  \begin{tabularx}{\textwidth}{@{}P{3.0cm}P{1.6cm}P{1.3cm}LP{1.5cm}@{}}
+    \toprule
+    \textbf{Priority / action} & \textbf{Owner} & \textbf{Due} & \textbf{Definition of Done / evidence} & \textbf{Finding / risk} \\
+    \midrule
+    \textbf{P1} termín CP2 a rozsah HTTP API pro CP2 & R.~Gřegoř + tým & 2026-11-02 & zapsaný termín CP2 a seznam HTTP operací pro CP2 v repu; plán práce s vlastníky & R-04, R-05 \\
+    \textbf{P2} push \texttt{main} = \texttt{743fb2a} na GitHub & R.~Gřegoř & 2026-11-02 & \texttt{origin/main} = \texttt{743fb2a} (volitelně tag \texttt{c08-baseline}) & A, C \\
+    \textbf{P3} review HTTP API druhým členem & K.~Kupka & 2026-11-09 & review \texttt{1670c5c} zapsané v repu; čistý checkout + \texttt{test\_http\_api} na jeho stroji & R-01, R-04 \\
+    \textbf{P4} rozdíl QC-1 na Linuxu (77--80 vs.\ 30--50\,ms) & O.~Maliňák & 2026-11-09 & 4 běhy na adaptéru se zapsaným napájením a zátěží; vysvětlení, nebo výslovně \uv{nevysvětleno} & R-03 \\
+    \textbf{P5} R-05 při rozšíření HTTP API & O.~Kulčyckyj & s P1 & pokud CP2 přidá HTTP operace měnící stav: zapsané přehodnocení R-05 (přihlášení / role) & R-05 \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{6pt}
+  \callout{\footnotesize \textbf{Hotovo od minula:} review F1/F2 (O.~Maliňák); QC-1 na Windows 10/10 na adaptéru; čistý checkout na Windows zapsán; R-01 přijato; zablokování měření opraveno; HTTP walking skeleton (\texttt{743fb2a}). \textbf{If this plan is not possible:} P1 a P2 mají přednost, P3--P5 lze posunout; bez termínu CP2 (P1) zůstává status \AMBER.}
+\end{frame}
+
+\begin{frame}{C06 \textperiodcentered{} Management Conclusion \& Decision}{stejná baseline a risk register jako výše}
+  \begin{columns}[T]
+    \column{0.49\textwidth}
+    \begin{block}{Demonstrably complete}
+      \scriptsize
+      \begin{itemize}\setlength\itemsep{0pt}
+        \item BR-02 platí i při souběhu dvou spojení (REQ-04/06), 88 testů OK, mutace bez zámku zachycena (C06 F3)
+        \item C06 F1 a F2 opravené, doložené a zreviewované druhým členem (\texttt{63cbc0e})
+        \item HTTP walking skeleton z README (\texttt{1670c5c}), E2E test, ADR-04 hlídané pro oba klienty
+        \item R-01, R-03, R-04, R-05 LOW; R-02 MEDIUM vědomě přijato (D4)
+      \end{itemize}
+    \end{block}
+    \begin{block}{Open / not verified}
+      \scriptsize QC-2 nesplněno (přijato D4) \textperiodcentered{} termín CP2 a rozsah HTTP (P1) \textperiodcentered{} review HTTP API (P3) \textperiodcentered{} rozdíl QC-1 na Linuxu (P4)
+    \end{block}
+    \column{0.49\textwidth}
+    \begin{block}{Top risk, response, actual residual}
+      \scriptsize R-02 (MEDIUM 4), owner R.~Gřegoř, ACCEPT + monitor: QC-2 nesplněné při 10\,000/místo, spouštěč pro ADR-04 $>$ 1\,000/místo nebo první chyba zámku; actual MEDIUM (4), přijato.
+    \end{block}
+    \begin{block}{Needed decision / owner / deadline}
+      \scriptsize Termín CP2 a rozsah HTTP API pro CP2; potvrdit přijetí nesplněného QC-2 (D4) -- tým + cvičící, dnes (C08, 2026-11-02).
+    \end{block}
+  \end{columns}
+  \vspace{4pt}
+  \callout{\footnotesize \textbf{Overall status \& delivery forecast:} \AMBER{} \textbf{AT RISK}. Technicky je C07 uzavřené: findings, review, HTTP skeleton a rizika jsou doložené. \GREEN{} brání jen chybějící termín CP2 -- jakmile bude zapsaný (P1) a plán s vlastníky realistický, přejdeme na GREEN.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Definition of Done -- kontrola konzistence}
+  \small
+  \begin{tabularx}{\textwidth}{@{}P{2.4cm}LP{4.2cm}@{}}
+    \toprule
+    \textbf{Čas} & \textbf{Povinný výstup} & \textbf{Kde je} \\
+    \midrule
+    Dnes po C06 & disposition F1--F3, důkazy, akce & slide \uv{C06 findings}; \fp{evidence-and-evolution.md} sekce C06 \\
+    Před C08 & A: technické argumenty ze skutečné baseline & sekce A, \texttt{743fb2a} \\
+    Před C08 & B: 5 rizik, 5 kategorií, response + residual + trigger & sekce B; \fp{evidence-and-evolution.md} sekce C07 \\
+    Před C08 & C: 6 slidů status reportu, konzistentních s A a B & sekce C \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{6pt}
+  \begin{itemize}\setlength\itemsep{2pt}\footnotesize
+    \item stejný commit v A i C: \texttt{main} = \texttt{743fb2a} (C06 hodnoceno na \texttt{a238f54})
+    \item stejné findings C06: F1, F2 ACCEPT, uzavřené a zreviewované, F3 zamítnutý kandidát
+    \item žádné \uv{Verified} bez spustitelného důkazu: Confirm/Approval a HTTP API \yes{} (testy), C04 \partly
+    \item otevřený bod (termín CP2) se projevuje v RAG (\AMBER) i v action plánu (P1)
+    \item actual residual se snížil jen s doloženým opatřením: R-01 (review), R-03 (10 běhů na adaptéru), R-04 (adaptér + testy)
+    \item registr v prezentaci = registr v repu (\fp{evidence-and-evolution.md}, C07, \texttt{743fb2a})
+  \end{itemize}
+\end{frame}
+
+\end{document}
