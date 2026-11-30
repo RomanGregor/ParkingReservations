@@ -6,11 +6,17 @@ participant and to check the outcome without the application code. These
 tests keep that startup path verified in check.py and CI.
 """
 import importlib.util
+import io
 import os
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing, redirect_stdout
 from datetime import datetime, timezone
+from unittest import mock
+
+from parking.repository import ReservationRepository
+from parking.service import ReservationService
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("c11_validation", os.path.join(ROOT, "measurements", "c11_validation.py"))
@@ -36,11 +42,8 @@ class Fixture(unittest.TestCase):
         record = c11.seed(self.db, participant="P7", now=NOW)
         self.assertEqual(record["tomorrow"], "2026-12-04")
         # Independent oracle: the plan's fixture table, read over plain sqlite3.
-        db = sqlite3.connect(self.db)
-        try:
+        with closing(sqlite3.connect(self.db)) as db:
             rows = {r[0]: r[1:] for r in db.execute('SELECT id, place_id, user_id, start, "end", state FROM reservation')}
-        finally:
-            db.close()
         expected = {
             "F1": ("p1", "ridic-kolega", utc(8), utc(10), "CONFIRMED"),
             "F2": ("p3", "P7", utc(13), utc(15), "CONFIRMED"),
@@ -55,16 +58,13 @@ class Fixture(unittest.TestCase):
 
     def test_readback_marks_fixture_rows_and_new_rows(self):
         record = c11.seed(self.db, now=NOW)
-        db = sqlite3.connect(self.db)
-        try:
+        with closing(sqlite3.connect(self.db)) as db:
             db.execute('INSERT INTO reservation VALUES (?, ?, ?, ?, ?, ?)',
                        ("abcdef0123", "p2", "P1", utc(8).isoformat(), utc(10).isoformat(), "DRAFT"))
             db.commit()
-        finally:
-            db.close()
-        lines = []
-        c11.print_readback(self.db, out=type("Out", (), {"write": lambda _, t: lines.append(t)})())
-        text = "".join(lines)
+        with redirect_stdout(io.StringIO()) as out:
+            c11.print_readback(self.db)
+        text = out.getvalue()
         self.assertIn(f"F2   {record['rows']['F2'][:8]}", text)
         self.assertIn("new  abcdef01 p2 A-02", text)
         self.assertIn("09:00-11:00", text)  # 08:00-10:00 UTC shown as Prague winter time
@@ -88,17 +88,14 @@ class Fixture(unittest.TestCase):
     def test_gui_starts_on_the_fixture_and_shows_all_four_rows(self):
         try:
             import tkinter
-            from unittest import mock
             from parking.gui import App
-            from parking.repository import ReservationRepository
-            from parking.service import ReservationService
         except ImportError:
             self.skipTest("tkinter is not available")
         c11.seed(self.db, now=NOW)
         # The GUI's expiry check uses the service clock; fixed at the seeding time.
         service = ReservationService(ReservationRepository(self.db), clock=lambda: NOW)
         try:
-            with mock.patch("parking.gui.messagebox"):
+            with mock.patch("parking.gui.messagebox"):  # a modal dialog would hang the test
                 try:
                     app = App(service)
                 except tkinter.TclError:

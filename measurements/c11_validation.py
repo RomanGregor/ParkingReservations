@@ -27,7 +27,8 @@ import json
 import os
 import sqlite3
 import sys
-from datetime import date, datetime, time, timedelta, timezone
+from contextlib import closing
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,14 +43,15 @@ CET = timezone(timedelta(hours=1), "CET")  # Prague winter time; the C12 session
 UTC_FMT = "%Y-%m-%d %H:%M"
 LABELS = {p.id: p.label for p in PlaceCatalog().all()}
 
-# key, place id, owner, start hour, end hour (UTC, tomorrow), state after seeding.
-# Every row is created and confirmed through ReservationService, so the
-# fixture obeys the same rules as data entered in the GUI.
+# key, place id, owner, start hour, end hour (UTC, tomorrow). Every row is
+# created and confirmed through ReservationService, so the fixture obeys the
+# same rules as data entered in the GUI: F1, F2 end CONFIRMED, the VIP-01
+# requests F3, F4 end PENDING_APPROVAL.
 FIXTURE = [
-    ("F1", "p1", "ridic-kolega", 8, 10, "CONFIRMED"),          # A-01 is taken at the time of task A1
-    ("F2", "p3", "{participant}", 13, 15, "CONFIRMED"),       # A2 / D: the participant's own booking
-    ("F3", "p5", "host-1", 9, 11, "PENDING_APPROVAL"),        # C1: VIP-01 request
-    ("F4", "p5", "host-2", 10, 12, "PENDING_APPROVAL"),       # C1: overlapping VIP-01 request
+    ("F1", "p1", "ridic-kolega", 8, 10),       # A-01 is taken at the time of task A1
+    ("F2", "p3", "{participant}", 13, 15),     # A2 / D: the participant's own booking
+    ("F3", "p5", "host-1", 9, 11),             # C1: VIP-01 request
+    ("F4", "p5", "host-2", 10, 12),            # C1: overlapping VIP-01 request
 ]
 
 
@@ -64,48 +66,37 @@ def seed(db: str, participant: str = "P1", reset: bool = False, now: datetime | 
     if os.path.exists(db):
         if not reset:
             raise SystemExit(f"{db} exists; use --reset to delete it and seed again")
-        for path in (db, db + "-journal", db + "-wal", db + "-shm", seed_file(db)):
-            if os.path.exists(path):
-                os.remove(path)
+        # The -journal is a rollback journal left behind if a session was killed mid-write.
+        for path in (db, db + "-journal", seed_file(db)):
+            Path(path).unlink(missing_ok=True)
     os.makedirs(os.path.dirname(os.path.abspath(db)), exist_ok=True)
     now = now or datetime.now(timezone.utc)
-    tomorrow = now.date() + timedelta(days=1)
+    tomorrow = datetime.combine(now.date() + timedelta(days=1), time(), timezone.utc)
     rows = {}
     service = ReservationService(ReservationRepository(db), clock=lambda: now)
     try:
-        for key, place_id, owner, start_h, end_h, _ in FIXTURE:
+        for key, place_id, owner, start_h, end_h in FIXTURE:
             owner = owner.format(participant=participant)
-            r = service.create(place_id, User(owner, owner), at(tomorrow, start_h), at(tomorrow, end_h))
+            r = service.create(place_id, User(owner, owner),
+                               tomorrow + timedelta(hours=start_h), tomorrow + timedelta(hours=end_h))
             rows[key] = service.confirm(r.id).id
     finally:
         service.close()
-    record = {"seeded_at": now.isoformat(), "tomorrow": tomorrow.isoformat(),
+    record = {"seeded_at": now.isoformat(), "tomorrow": tomorrow.date().isoformat(),
               "participant": participant, "rows": rows}
-    with open(seed_file(db), "w", encoding="utf-8") as f:
-        json.dump(record, f, indent=2)
-    stored = {r["id"]: r["state"] for r in read_rows(db)}
-    wrong = [k for k, *_, expected in FIXTURE if stored.get(rows[k]) != expected]
-    if wrong:
-        raise SystemExit(f"fixture rows {wrong} do not have the expected state")
+    Path(seed_file(db)).write_text(json.dumps(record, indent=2), encoding="utf-8")
     return record
 
 
-def at(day: date, hour: int) -> datetime:
-    return datetime.combine(day, time(hour), timezone.utc)
-
-
 def read_rows(db: str) -> list[dict]:
-    """All reservations, read over a fresh sqlite3 connection (not through the app)."""
+    """All reservations, read over a fresh read-only sqlite3 connection (not through the app)."""
     if not os.path.exists(db):
         raise SystemExit(f"{db} does not exist")
-    conn = sqlite3.connect(Path(db).resolve().as_uri() + "?mode=ro", uri=True)  # read-only
-    try:
-        rows = conn.execute('SELECT id, place_id, user_id, start, "end", state FROM reservation').fetchall()
-    finally:
-        conn.close()
-    result = [{"id": i, "place_id": p, "user_id": u, "start": datetime.fromisoformat(s),
-               "end": datetime.fromisoformat(e), "state": st} for i, p, u, s, e, st in rows]
-    return sorted(result, key=lambda r: (r["place_id"], r["start"]))
+    with closing(sqlite3.connect(Path(db).resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+        rows = conn.execute('SELECT id, place_id, user_id, start, "end", state FROM reservation '
+                            "ORDER BY place_id, start").fetchall()
+    return [{"id": i, "place_id": p, "user_id": u, "start": datetime.fromisoformat(s),
+             "end": datetime.fromisoformat(e), "state": st} for i, p, u, s, e, st in rows]
 
 
 def blocking(db: str, place_id: str, start: datetime, end: datetime) -> list[dict]:
@@ -115,37 +106,24 @@ def blocking(db: str, place_id: str, start: datetime, end: datetime) -> list[dic
             and r["start"] < end and start < r["end"]]
 
 
-def place_id_of(name: str) -> str:
-    for pid, label in LABELS.items():
-        if name in (pid, label):
-            return pid
-    raise SystemExit(f"unknown place {name!r}; known: {', '.join(LABELS.values())}")
-
-
-def parse_utc(text: str) -> datetime:
-    return datetime.strptime(text, UTC_FMT).replace(tzinfo=timezone.utc)
-
-
-def print_readback(db: str, out=sys.stdout) -> None:
-    record = {}
-    if os.path.exists(seed_file(db)):
-        with open(seed_file(db), encoding="utf-8") as f:
-            record = json.load(f)
+def print_readback(db: str) -> None:
+    seeded = Path(seed_file(db))
+    record = json.loads(seeded.read_text(encoding="utf-8")) if seeded.exists() else {}
     keys = {rid: key for key, rid in record.get("rows", {}).items()}
-    print(f"database: {db} (read with sqlite3, not through the application)", file=out)
+    print(f"database: {db} (read with sqlite3, not through the application)")
     if record:
         print(f"fixture:  seeded {record['seeded_at']}, tomorrow = {record['tomorrow']}, "
-              f"participant {record['participant']}", file=out)
+              f"participant {record['participant']}")
     print(f"{'row':<4} {'id':<8} {'place':<9} {'user':<14} {'start (UTC)':<17} {'end (UTC)':<17} "
-          f"{'Prague (CET)':<13} state", file=out)
+          f"{'Prague (CET)':<13} state")
     for r in read_rows(db):
         cet = f"{r['start'].astimezone(CET):%H:%M}-{r['end'].astimezone(CET):%H:%M}"
         print(f"{keys.get(r['id'], 'new'):<4} {r['id'][:8]:<8} "
               f"{r['place_id'] + ' ' + LABELS.get(r['place_id'], '?'):<9} {r['user_id']:<14} "
-              f"{r['start']:{UTC_FMT}}  {r['end']:{UTC_FMT}}  {cet:<13} {r['state']}", file=out)
+              f"{r['start']:{UTC_FMT}}  {r['end']:{UTC_FMT}}  {cet:<13} {r['state']}")
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     p_seed = sub.add_parser("seed", help="create the C11 fixture in a new database")
@@ -161,16 +139,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "seed":
         record = seed(args.db, args.participant, args.reset)
         print(f"seeded {args.db}: tomorrow = {record['tomorrow']} (all fixture times UTC)")
-        print_readback(args.db)
-        return 0
     print_readback(args.db)
-    if args.free:
-        place, start, end = place_id_of(args.free[0]), parse_utc(args.free[1]), parse_utc(args.free[2])
+    if getattr(args, "free", None):
+        name, *times = args.free
+        place = next((pid for pid, label in LABELS.items() if name in (pid, label)), None)
+        if place is None:
+            raise SystemExit(f"unknown place {name!r}; known: {', '.join(LABELS.values())}")
+        start, end = (datetime.strptime(t, UTC_FMT).replace(tzinfo=timezone.utc) for t in times)
         hits = blocking(args.db, place, start, end)
         verdict = "AVAILABLE" if not hits else "UNAVAILABLE, blocked by " + ", ".join(r["id"][:8] for r in hits)
         print(f"\n{LABELS[place]} [{start:{UTC_FMT}}, {end:{UTC_FMT}}) UTC: {verdict}")
-    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

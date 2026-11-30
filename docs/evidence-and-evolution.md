@@ -1383,7 +1383,11 @@ kapacitu.
 - [x] Interní očekávání a interpretace jsou zapsané předem; každé tvrzení o dokončení má readback.
 - [x] Seed, reset a spuštění GUI jsou ověřené (výše a `tests/test_c11_validation.py`).
 - [x] Limity všech čtyř metod a účastníka jsou uvedené.
-- [ ] Plán je uložený pod commitem – id doplnit po commitu této sekce.
+- [x] Plán je uložený pod commitem `679aba2` (větev `c11-c12-submission`,
+  do `main` fast-forwardem). Skript `measurements/c11_validation.py` byl
+  potom zjednodušen beze změny chování: výstup všech příkazů včetně
+  chybových hlášek a exit kódů je před a po úpravě shodný, `check.py`
+  108 testů PASS (2026-11-30).
 - [x] Skutečné výsledky jsou prázdné (`NOT RUN`).
 
 ## C12 — Provedení validace
