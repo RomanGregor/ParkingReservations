@@ -1098,7 +1098,9 @@ POST/GET OK. (3) CI zelené od 2026-11-16.
 + oprava C10 (owner R. Gřegoř, 2026-12-07; zapsal O. Kulčyckyj). Tag
 `c09-rc1` → `11e385d`. Neblokující omezení: R1–R4 z review, rollback `p6`
 jen ručně, GUI testy jen na Windows, C12 zatím neprovedena (podle C09
-neblokuje vydání, výsledek se ale musí zapsat před odevzdáním).
+neblokuje vydání, výsledek se ale musí zapsat před odevzdáním). *Doplněno
+2026-12-07:* C12 provedena, výsledek v „C12 — Provedení validace“; na
+rozhodnutí READY nic nemění.
 
 ## C10 — Provozní situace a logy
 
@@ -1305,8 +1307,8 @@ uvolnit parkovací místo a pozná správně, kdy je místo opravdu zajištěné
 
 | Úloha | Akce / čas | Pomoc | Co si účastník myslí | Readback | Interpretace |
 |---|---|---|---|---|---|
-| A1 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | až po provedení |
-| A2 | NOT RUN | NOT RUN | NOT RUN | NOT RUN | až po provedení |
+| A1 | do pole User zadal vlastní jméno místo `P1` z karty (níže anonymizováno jako `P1*`); zadal zítřek 9:00–11:00 do polí `Start (UTC)` / `End (UTC)`; Check availability → „A-01 is NOT available“ → přepnul na A-02 → Create → Confirm. Čas jednotlivých úloh neměřen (celé sezení úloh asi 5 min) | žádná | že má místo zarezervované (podle zapisovatele, ne doslovně) | `new 325673ed p2 A-02 P1* 2026-12-08 09:00–11:00 UTC (Praha 10:00–12:00) CONFIRMED` | **nesplněno, odchylka (b)**: stav `CONFIRMED` správně, ale interval o hodinu posunutý (správně 08:00–10:00 UTC) – pražský čas zadaný do pole UTC. Kolizi na A-01 pochopil a vyřešil sám (odchylka (c) nenastala). |
+| A2 | vybral v tabulce řádek A-03 a stiskl Cancel; stav se hned změnil na `CANCELLED` | žádná | že místo uvolnil (podle zapisovatele, ne doslovně) | F2 `6a001638 p3 A-03 P1 2026-12-08 13:00–15:00 CANCELLED`; ostatní řádky beze změny; `--free A-03 "2026-12-08 13:00" "2026-12-08 15:00"` → `AVAILABLE` | **splněno** samostatně |
 
 ### B — Strukturovaný rozhovor a použití
 
@@ -1348,8 +1350,12 @@ jste si UTC?“).
 
 | Otázka / sonda | Doslovná odpověď | Odvozené očekávání | Skutečnost v produktu (readback) |
 |---|---|---|---|
-| 1–5 | NOT RUN | NOT RUN | – |
-| sonda VIP-01 | NOT RUN | NOT RUN | NOT RUN |
+| 1 | „Většinou vyjíždím s časovou rezervou a spoléhám na to, že v okolí něco najdu. Když jedu na důležité jednání, podívám se předem na mapu, jestli jsou poblíž placené zóny nebo parkovací dům, ale stejně je to často o štěstí.“ | dnes žádná rezervace; jistota místa má hodnotu hlavně u důležitých jednání | – |
+| 2 | „Musí mi přijít jasné potvrzení, ideálně e-mailem nebo v SMS, kde je napsáno, že místo je skutečně moje. Potřebuju vidět konkrétní datum, čas a ideálně i číslo místa nebo kód, kterým se prokážu.“ | „zajištěno“ = výslovné potvrzení s datem, časem a místem, doručené mimo aplikaci | aplikace ukáže jen stav `CONFIRMED` v tabulce; žádné potvrzení ani kód |
+| 3 | „Že mi hned přijde potvrzení o přijetí žádosti, dozvím se, jak dlouho schválení potrvá.“ | okamžité potvrzení, že žádost byla přijata; informace o délce schválení | po Confirm jen stav `PENDING_APPROVAL` v tabulce, žádné potvrzení (notifikace jen do logu, `LogNotifier`); délka schválení se nezobrazuje |
+| 4 | „Stačí mi přesný čas začátku a konce. Hodí se mi ale i vědět, jestli můžu přijet o pár minut dřív nebo odjet o něco později, aniž by z toho byl hned problém.“ | začátek a konec (implicitně v místním čase); tolerance příjezdu/odjezdu | časy jen v UTC, tolerance žádná (interval `[start, end)`, BR-01) |
+| 5 | „Když ji zruším já, chci jen potvrzení, že se skutečně zrušila a nic se mi nebude účtovat. Když mi ji zamítnou, potřebuju to vědět co nejdřív, ideálně i s krátkým důvodem, abych si mohl rychle zařídit náhradu.“ | potvrzení zrušení; při zamítnutí rychlá zpráva s důvodem | zrušení: stav `CANCELLED` v tabulce (A2 bez potíží); zamítnutí: stav `REJECTED` bez důvodu, notifikace jen do logu |
+| sonda VIP-01 | Po vytvoření rezervace upozornil, že nikde není napsáno, jak dlouho bude čekat. Akce: Create (Confirm nestiskl), pomoc žádná | myslí si, že žádost odešla ke schválení a čeká | `new 4d1cf27c p5 VIP-01 P1-host 2026-12-08 14:00–16:00 UTC (Praha 15:00–17:00) DRAFT` → **(ii)** nesoulad víry a stavu: žádost ke schválení vůbec neodešla (`DRAFT`, ne `PENDING_APPROVAL`); **(iv)** interval o hodinu posunutý (správně 13:00–15:00 UTC) |
 
 ### C — Scénářové akceptační posouzení
 
@@ -1468,11 +1474,11 @@ kapacitu.
 
 ## C12 — Provedení validace
 
-**Stav k 2026-11-30: NOT RUN.** Studie s člověkem mimo tým zatím
-neproběhla. Níže je jen postup a prázdný záznam; nic v něm není doplněné
-odhadem a nic není PASS.
+**Stav k 2026-12-07: PROVEDENO** s jedním účastníkem (metoda A + rozhovor
+a sonda z B). Záznamy jsou v tabulkách „Záznam pozorování A“ a „Záznam B“
+v C11 a v souhrnu níže.
 
-**Návrh výběru metody** (potvrdí tým / cvičící): **A** (obě úlohy) +
+**Výběr metody:** **A** (obě úlohy) +
 **sonda z B** (karta VIP-01). Důvod: deklarovaná dokončená funkcionalita je
 Confirm Reservation s BR-02 (vlákno C03/C05/C07); A1 ji prochází celou
 z pohledu uživatele včetně skutečné kolize na A-01 a dá stavový důkaz.
@@ -1492,9 +1498,9 @@ Hlavní otevřené otázky o produktu – zda uživatel pozná rozdíl `DRAFT` /
 
 | Položka | Záznam |
 |---|---|
-| Metoda a otázka | NOT RUN (návrh výše) |
-| Provedení: datum, testovaný commit, účastník (anonymní id, role, proxy?), podmínky | NOT RUN |
-| Výsledky: odpovědi / pozorování / čas, expected × actual stav, pomoc | NOT RUN |
-| Zjištění: co fungovalo, co ne, které tvrzení podporuje nebo zpochybňuje | NOT RUN |
-| Rozhodnutí: co ponechat, změnit nebo dál zkoumat a proč | NOT RUN |
-| Omezení: co studie nemůže prokázat | NOT RUN |
+| Metoda a otázka | **A** (úlohy A1, A2) + **B** (pět otevřených otázek, pak sonda VIP-01), podle výběru výše; celý rozhovor (otázky 1–5) navíc oproti původnímu výběru. Metody C a D neprovedeny (jejich záznamy v C11 zůstávají `NOT RUN`). Otázky A a B z C11: zvládne neznalý uživatel zajistit a uvolnit místo a pozná, kdy je opravdu zajištěné; co pro něj znamená „zajištěno“, schválení a čas. |
+| Provedení: datum, testovaný commit, účastník (anonymní id, role, proxy?), podmínky | 2026-12-07; `main` = `facdd20` (kód aplikace shodný s RC `11e385d`, `git diff 11e385d facdd20 -- src run.py run_api.py` prázdný); seed `C:\c12\c11.db` 2026-12-07 11:12 UTC, „zítra“ = 2026-12-08, `--participant P1`, před sondou VIP `--reset`. Účastník **P1**: student jiného týmu, aplikaci neznal; jen proxy za zaměstnance, ne skutečný Driver. Pořadí A1 → A2 → otázky 1–5 → sonda VIP. Moderátor, zapisovatel i operátor v jedné osobě (O. Kulčyckyj); readback po každém „hotovo“. Windows 11, Python 3.12.0, GUI tkinter. Krok 1 postupu: `python check.py` na tomto stroji 2026-12-07 nedoběhl – proces spadl na `Tcl_AsyncDelete: async handler deleted by the wrong thread` na začátku `test_concurrency` (objekty tkinteru z GUI testu uvolněné v jiném vlákně); všech 108 testů prošlo při spuštění po modulech (`python -m unittest <modul>`, 11 modulů OK). Kód aplikace tím dotčen není, oprava pořadí/úklidu GUI testu je otevřená. |
+| Výsledky: odpovědi / pozorování / čas, expected × actual stav, pomoc | **A1:** expected nový `CONFIRMED` na A-02/03/04 08:00–10:00 UTC; actual `CONFIRMED` na A-02 **09:00–11:00 UTC** → nesplněno (b). **A2:** expected F2 `CANCELLED` a A-03 volné; actual shodně → splněno. **VIP:** expected `PENDING_APPROVAL` 13:00–15:00 UTC a účastník ví, že čeká na schválení; actual **`DRAFT` 14:00–16:00 UTC**, účastník věří, že žádost čeká → (ii) + (iv). Pomoc žádná. Celé úlohy asi 5 min, čas po úlohách neměřen. Odpovědi na otázky 1–5 doslovně v „Záznam B“. |
+| Zjištění: co fungovalo, co ne, které tvrzení podporuje nebo zpochybňuje | **Fungovalo:** kolizi na A-01 účastník pochopil z Check availability a sám zvolil jiné místo; A1 dotáhl až do `CONFIRMED` (rozdíl Create/Confirm u běžného místa zvládl); zrušení (A2) bez potíží. **Nefungovalo:** (1) **čas v UTC** – v obou úlohách se zadáním času zadal místní čas do polí `Start (UTC)`/`End (UTC)`, obě rezervace o hodinu posunuté. Zpochybňuje předpoklad C01 „All times are handled in UTC“ a D3 z pohledu uživatele. (2) **VIP:** účastník nepoznal, že po Create musí ještě Confirm, aby žádost odešla ke schválení; `DRAFT` považoval za podanou žádost. Zpochybňuje, že stavy `DRAFT`/`PENDING_APPROVAL` jsou pro uživatele srozumitelné. (3) Očekávání z rozhovoru (potvrzení s datem a místem, potvrzení přijetí žádosti a délka schválení, důvod zamítnutí) aplikace neplní – podporuje to, že „zajištěno“ pro uživatele znamená výslovné potvrzení, ne stav v tabulce. |
+| Rozhodnutí: co ponechat, změnit nebo dál zkoumat a proč | **Změnit (návrh na další verzi, mimo rozsah RC):** zadávání a zobrazení času v místním čase (Europe/Prague) s uložením v UTC (D3 uvnitř zachovat) – nejsilnější a dvakrát pozorovaný nález; po Create jasně říct, že rezervace je jen `DRAFT` a místo nezajišťuje (u VIP: „žádost odešlete tlačítkem Confirm“), případně Create + Confirm jedním krokem. **Dál zkoumat:** potvrzení přijetí žádosti, zobrazení délky schválení a důvodu zamítnutí (rozhovor, sonda) – zatím jeden hlas. **Ponechat:** Check availability a hláška kolize, Cancel. Kód RC `11e385d` se kvůli tomu nemění; rozhodnutí C09 READY platí pro deklarovaný rozsah, nález jde do backlogu jako známé omezení. |
+| Omezení: co studie nemůže prokázat | jeden účastník, proxy (student), ne skutečný zaměstnanec ani Facility manager; nic o četnosti problému v populaci. Jedna osoba v roli moderátora, zapisovatele i operátora: pořadí tlačítek a slova při „hotovo“ jsou zapsané podle zapisovatele, ne doslovně; čas po úlohách neměřen. Účastník zadal v A1 vlastní jméno místo `P1` (ve výpisech anonymizováno). Bez opakování po změně nelze říct, zda navržené úpravy problém odstraní. Nic o víceuživatelském provozu, souběhu ani o HTTP API. |
