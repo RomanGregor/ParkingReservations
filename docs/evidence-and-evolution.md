@@ -877,6 +877,42 @@ bez nevyřešených nálezů. **Review nepokrývá opravu z C10** (`f4e98b6`, no
 odpověď 503 a `StoreUnavailable`): záznam ji nezmiňuje, proto ji bereme jako
 nezreviewovanou (doplněno 2026-11-30).
 
+**Peer review opravy C10:** O. Kulčyckyj, 2026-12-07,
+review commitu `f4e98b6` na `11e385d` (diff `repository.py`, `http_api.py`,
+`service.py`, `run_api.py`, `tests/test_c10_operations.py`). Prověřeno:
+čistý checkout `11e385d` z GitHubu, `check.py` PASS (103 testů, viz C09
+„Nezávislá reprodukce“); samostatně `python -m unittest discover -s tests -p
+"test_c10_operations.py" -v` → 4 testy OK; ručně `run_api.py
+neexistuje\smoke.db --port 8001` + `GET /reservations/x` → klient 503
+`{"error": "reservation store unavailable"}` bez cesty k DB, spojení nespadlo,
+server běží dál; v logu `2026-12-07T09:19:25.302Z ERROR parking.http: GET
+/reservations/<id> failed: cannot open the reservation store: unable to open
+database file (database neexistuje\smoke.db)`, čas v UTC se `Z` jako v DB.
+`Retry-After` jen u `StoreBusy` je správně: zámek je přechodný, chybějící
+soubor ne.
+
+Zpochybněné předpoklady a nálezy (žádný blokující):
+
+- R1 `StoreBusy` se při otevření pozná podle textu `"locked"` v hlášce
+  `sqlite3`. Funguje (pokryto `test_exclusive_lock_…`), ale závisí na znění
+  hlášky; robustnější by byl kód chyby (`e.sqlite_errorname == "SQLITE_BUSY"`,
+  Python 3.11+). Poznámka, beze změny.
+- R2 Oprava řeší jen otevření DB. Chyba až po otevření (např. I/O chyba při
+  `COMMIT` nebo čtení) dál projde jako surová `sqlite3.OperationalError` a
+  HTTP spojení spadne. Mimo rozsah nálezu z C10 (pokus 3a/3b), přijato jako
+  známé omezení.
+- R3 GUI (`gui.main`) `StoreUnavailable` neodchytává: `run.py
+  neexistuje/gui.db` skončí tracebackem `StoreUnavailable: cannot open the
+  reservation store`. Před opravou končilo tracebackem `sqlite3`, takže nejde
+  o regresi, jen o jinou výjimku. Přijato jako omezení; GUI se spouští
+  lokálně nad souborem, který uživatel zadal.
+- R4 Testy: chybí HTTP test 503 + `Retry-After` pro zamčenou DB při
+  otevření (pokryto jen na úrovni repozitáře a během C10 3b) a
+  `test_get_answers_503` neověřuje obsah logu.
+
+Výsledek: **ACCEPT s poznámkami** R1–R4, bez nevyřešených blokujících nálezů.
+Podmínka (1) pro READY je tím splněna i pro opravu z C10.
+
 | Test ID | Nezávislý oracle | Příkaz / data | Expected | Actual | Verdikt | Evidence |
 |---|---|---|---|---|---|---|
 | TC-CR08-01 (AC-01, AC-02, AC-03, AC-06) | Change Card AC, spec BR-06 | `tests/test_cr08_ev_place.py::EvPlaceRule`, `now` = 06:00 | 2 h a přesně 4 h `DRAFT`; 4 h + 1 s a 4 h 1 min zamítnuto s „4 hours“ / „EV-01“; EV-01 v katalogu, 4 h, bez schválení | odpovídá | PASS | `check.py` log níže |
@@ -972,10 +1008,32 @@ smoke.db` + POST `p6` 4 h → 201 `DRAFT`, GET → 200, POST `p6` 5 h → 422
 `('p6', 'DRAFT')`. Totéž předtím na `8969cf5` (98 testů) a `f4e98b6`
 (102 testů).
 
-**Nezávislá reprodukce jiným členem:** *PENDING (NOT RUN)*. Další krok:
-push větve, jiný člen naklonuje `11e385d` z GitHubu podle README na svém
-stroji, spustí `check.py` a smoke, zapíše OS/Python, příkazy a výsledek a
-porovná tree id níže.
+**Nezávislá reprodukce jiným členem:** **PASS** (O. Kulčyckyj, 2026-12-07,
+vlastní stroj, postup jen podle README). Prostředí: Windows 11
+(`Windows-11-10.0.26300-SP0`), Python 3.12.0, SQLite 3.42.0. Příkazy:
+
+```
+git clone https://github.com/RomanGregor/ParkingReservations.git pr-clean
+cd pr-clean
+git checkout 11e385d
+git rev-parse HEAD "HEAD^{tree}"
+python check.py --log check.log
+python run_api.py smoke.db --port 8000
+```
+
+| Položka | Výsledek |
+|---|---|
+| commit | `11e385d7e5c9b35f9a6c50a46b566fdcd4122aed` |
+| tree | `2a6f62515f791be34f2a41d8994a3f4f27d2ff6b`, **shoduje se** s identitou RC níže |
+| `check.py` | build OK; `tests run: 103, failures: 0, errors: 0, skipped: 0`; `result: PASS (exit 0)` (GUI testy na Windows proběhly) |
+| smoke POST (datum z README, `2026-12-01T08:00`) | odmítnuto: `reservation must start at least 1 hour from now`; příklad v README je k datu reprodukce v minulosti, chování je správné (OP-01) |
+| smoke POST `p1`, `2026-12-20T08:00`–`10:00` UTC | id `b46cbf2ff47a412499b22070486a3b5e`, stav `DRAFT` |
+| smoke GET `/reservations/<id>` | stejné id, `p1`, `alice`, začátek a konec beze změny, `DRAFT` |
+
+Odchylky od README: `python` místo `python3` (Windows); místo `curl`
+v PowerShellu 5.1 `Invoke-RestMethod` (`curl` je tam alias jiného
+příkazu); budoucí datum místo pevného data z příkladu. Python 3.12.0 je
+první běh na spodní hranici „3.12+“ z README (autor ověřoval jen 3.14).
 
 **Identita release candidate:**
 
@@ -984,7 +1042,7 @@ porovná tree id níže.
 | zdroj | commit `11e385d7e5c9b35f9a6c50a46b566fdcd4122aed`, tree `2a6f62515f791be34f2a41d8994a3f4f27d2ff6b` (identita obsahu, nezávislá na stroji); tag `c09-rc1` až po review |
 | artefakt | žádný build kromě zdrojů; `git -c core.autocrlf=false archive --format=tar 11e385d` → SHA-256 `52e94ad73c0b2bd187972155e2488ee67660bbc0c03f4d2d62cbba1b7edcf16d`. Bez `-c core.autocrlf=false` vyjde na Windows s `autocrlf=true` jiný hash (převod konců řádků), proto je primární identitou tree id |
 | závislosti | žádné mimo standardní knihovnu (D1), proto žádný lock soubor |
-| runtime | ověřeno Python 3.14.3, SQLite 3.50.4, Windows 11; README tvrdí 3.12+ (neověřeno lokálně) |
+| runtime | ověřeno Python 3.14.3, SQLite 3.50.4, Windows 11; nezávislou reprodukcí i Python 3.12.0, SQLite 3.42.0, Windows 11 (2026-12-07) |
 | schéma DB | tabulka `reservation` beze změny od C01, žádná migrace |
 | konfigurace | jen argumenty příkazové řádky (cesta k DB, host, port); žádná tajemství |
 
