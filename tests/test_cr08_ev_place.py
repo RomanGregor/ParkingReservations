@@ -5,6 +5,7 @@ Oracles come from the acceptance conditions AC-01..AC-06 of the Change Card
 tests use a real SQLite file and check the stored state over their own
 sqlite3 connection, not through the code under test.
 """
+import gc
 import json
 import os
 import sqlite3
@@ -115,6 +116,9 @@ class EvPlaceInGui(unittest.TestCase):
                 service.create("p6", DRIVER, at(8), at(12))
                 with mock.patch("parking.gui.messagebox"):
                     try:
+                        # Free the tkinter objects here, in the main thread: if a later test's
+                        # worker thread collects them, Python 3.12.0 aborts (Tcl_AsyncDelete).
+                        self.addCleanup(gc.collect)
                         app = App(service)
                     except tkinter.TclError:
                         self.skipTest("no display for tkinter")

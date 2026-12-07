@@ -5,6 +5,7 @@ measurements/c11_validation.py to prepare a disposable database for the
 participant and to check the outcome without the application code. These
 tests keep that startup path verified in check.py and CI.
 """
+import gc
 import importlib.util
 import io
 import os
@@ -97,6 +98,9 @@ class Fixture(unittest.TestCase):
         try:
             with mock.patch("parking.gui.messagebox"):  # a modal dialog would hang the test
                 try:
+                    # Free the tkinter objects here, in the main thread: if a later test's
+                    # worker thread collects them, Python 3.12.0 aborts (Tcl_AsyncDelete).
+                    self.addCleanup(gc.collect)
                     app = App(service)
                 except tkinter.TclError:
                     self.skipTest("no display for tkinter")

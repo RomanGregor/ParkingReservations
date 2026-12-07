@@ -5,6 +5,7 @@ instances sharing parking.db would). The repository sleeps before every
 write, i.e. between the rule check and the write, which is exactly the
 window a lost update needs.
 """
+import gc
 import os
 import tempfile
 import threading
@@ -194,6 +195,9 @@ class ExpiryWhileStoreBusy(unittest.TestCase):
         try:
             with mock.patch("parking.gui.messagebox") as box:
                 try:
+                    # Free the tkinter objects here, in the main thread: if a later test's
+                    # worker thread collects them, Python 3.12.0 aborts (Tcl_AsyncDelete).
+                    self.addCleanup(gc.collect)
                     app = App(service)
                 except tkinter.TclError:
                     self.skipTest("no display for tkinter")
