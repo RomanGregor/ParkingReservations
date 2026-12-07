@@ -118,6 +118,7 @@ docs/
                                 # C08 baseline tests, C09 release record, C10 operations,
                                 # C11 validation plans A-D, C12 validation record
   c06-assessment-received.md    # C06 assessment of this project by team VoltBook (as received)
+  c06-assessment-given.md       # C06 our assessment of team VoltBook (copy of the submitted form)
 presentation/                   # C07/C08: technical review, risk assessment, 6-slide status report
                                 # (LaTeX source + compiled PDF, report baseline 2026-11-02)
 run.py                          # launches the GUI

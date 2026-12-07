@@ -561,8 +561,15 @@ PARTLY. Tři candidate findings, dva ověřené. Vyplněný formulář včetně
 naší owner disposition: `docs/c06-assessment-received.md` (kopie tak, jak
 jsme ho dostali; doplněno do repozitáře 2026-11-30).
 
-*Naše hodnocení jiného týmu* (role reviewing team v C06) v repozitáři
-není – mezera, doplnit kopii odevzdaného formuláře.
+*Naše hodnocení jiného týmu* (role reviewing team v C06, vzájemná výměna
+s týmem VoltBook): projekt SWI_Charger_stations (rezervace nabíjecích stanic), assessed `main`
+(v0.5.0), 2026-10-25. Výsledek: B1–B2, R1–R5, A1–A3 a D1–D5 YES; A4
+PARTLY; Q1–Q3 NO (C04 v projektu chybí). Candidate findings: F1 (C03
+ADR-01 outbox – po 5 pokusech se zpráva už nedoručí) a F2 (C04 chybí
+concern, criterion i měření) VERIFIED FINDING, F3 (specifikace jen
+v docx mimo repo) REJECTED CANDIDATE. Kopie odevzdaného formuláře:
+`docs/c06-assessment-given.md` (doplněno do repozitáře 2026-12-07; owner
+disposition vyplňuje hodnocený tým, v naší kopii je proto prázdná).
 
 | ID | Claim (C01–C05) | Expected → Observed | Verify | Disposition | Action / closure evidence |
 |---|---|---|---|---|---|
