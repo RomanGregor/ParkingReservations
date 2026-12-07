@@ -710,7 +710,11 @@ jinak NOT VERIFIED. Stav k 2026-11-02, větev `c07-open-items` (nad
   doplní. *Doplněno 2026-11-30:* review rozhodnutí a diffu CR-08 udělal
   O. Malinák (`09f2f06`, 2026-11-16); review opravy z C10 (`f4e98b6`) a
   čistý checkout jiným členem dál chybí, trigger je tedy pořád otevřený a
-  actual residual pro tuto větev je NOT VERIFIED.
+  actual residual pro tuto větev je NOT VERIFIED. *Doplněno 2026-12-07:*
+  review `f4e98b6` i nezávislý čistý checkout `11e385d` z GitHubu udělal
+  O. Kulčyckyj (`c9f2969`, oboje PASS / ACCEPT). Trigger je uzavřený,
+  actual residual LOW (2) platí i pro tuto větev; zastupitelnost je teď
+  ověřená třemi členy (R. Gřegoř, O. Malinák, O. Kulčyckyj).
 - **R-02:** přeměřeno po přidání `p6` (6 míst, 60 000 řádků, jeden běh na
   `8969cf5`): QC-2 1/400 při 10 000/místo, nejdelší úspěšné potvrzení
   2,77 s – v rozsahu běhů C04 při 10 000/místo (1–2/400, 1,1–5,6 s).
@@ -1057,7 +1061,7 @@ nebo nechat `p6` v katalogu staré verze. Automatizované to není. Schéma je
 v obou verzích stejné, takže jinak je DB zpětně kompatibilní.
 
 **Reziduální rizika:** EV-only uživatelé (DEFER); rollback viz výše;
-review a nezávislá reprodukce chybí; GUI testy v CI na Linuxu přeskočené
+poznámky R1–R4 z review opravy C10 (známá omezení, viz výše); GUI testy v CI na Linuxu přeskočené
 (bez displeje), GUI ověřené jen lokálně na Windows.
 
 **Release decision: HOLD** (owner R. Gřegoř, 2026-11-16). Automatické
@@ -1081,6 +1085,20 @@ Další krok: jiný člen než autor zreviewuje `f4e98b6`, naklonuje větev
 z GitHubu do nového adresáře podle README, spustí `check.py` a smoke a
 zapíše OS, Python, příkazy, výsledek a tree id sem. Pak READY pro rozsah
 CR-08 + oprava C10.
+
+*Přezkum rozhodnutí 2026-12-07:* (1) **splněno** – review opravy C10
+`f4e98b6` (O. Kulčyckyj, `c9f2969`): ACCEPT s poznámkami R1–R4, bez
+nevyřešených blokujících nálezů; spolu s review O. Malináka (`09f2f06`) je
+zreviewované rozhodnutí C08, diff CR-08 i oprava C10. (2) **splněno** –
+nezávislá reprodukce `11e385d` z GitHubu (O. Kulčyckyj, Windows 11,
+Python 3.12.0): tree id se shoduje, `check.py` PASS (103 testů), smoke
+POST/GET OK. (3) CI zelené od 2026-11-16.
+
+**Release decision: READY** pro release candidate `11e385d` v rozsahu CR-08
++ oprava C10 (owner R. Gřegoř, 2026-12-07; zapsal O. Kulčyckyj). Tag
+`c09-rc1` → `11e385d`. Neblokující omezení: R1–R4 z review, rollback `p6`
+jen ručně, GUI testy jen na Windows, C12 zatím neprovedena (podle C09
+neblokuje vydání, výsledek se ale musí zapsat před odevzdáním).
 
 ## C10 — Provozní situace a logy
 
